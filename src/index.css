@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+/* Smooth print rules for Official BRMP Documents (Invoice, F 7.1 Contract, F 7.9 Complaint, Surat Permohonan, Kwitansi) */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #krypton-print-area,
+  #krypton-print-area * {
+    visibility: visible;
+  }
+  #krypton-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Official ISO/IEC 17025 F 7.1 & F 7.9 Paper Typography */
+.doc-serif {
+  font-family: "Times New Roman", Times, Georgia, serif;
+}
+
+@keyframes heroZoom {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+.animate-hero-zoom {
+  animation: heroZoom 32s ease-in-out infinite;
+}
