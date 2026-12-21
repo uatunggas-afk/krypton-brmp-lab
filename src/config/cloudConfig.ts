@@ -14,5 +14,5 @@
  */
 export const CLOUD_CONFIG = {
   GOOGLE_APPS_SCRIPT_URL:
-    (import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL as string | undefined)?.trim() || '',
+    (import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL as string | undefined)?.trim() || 'https://script.google.com/macros/s/AKfycbzf63CuAeQDLis7gQt2lnHSuM5YdT4CxzPBgHvuej6tuK-LMC5KyuBc4LZz6a4FZzsn/exec',
 };
