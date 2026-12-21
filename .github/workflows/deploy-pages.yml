@@ -28,6 +28,10 @@ jobs:
       - name: Install dependencies
         run: npm ci || npm install
       - name: Build application
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_GOOGLE_SHEETS_WEBHOOK_URL: ${{ vars.VITE_GOOGLE_SHEETS_WEBHOOK_URL }}
         run: npm run build
       - name: Setup Pages
         uses: actions/configure-pages@v5

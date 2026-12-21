@@ -30,8 +30,6 @@ import {
 import type {
   ComplaintF79,
   PaymentProofRecord,
-  ResolvedAssetUrls,
-  SiteConfig,
   StoredFileMeta,
   Submission,
   SurveyIKMRecord,
@@ -51,8 +49,6 @@ import type { OfficialDocMode } from './OfficialDocumentsModal';
 
 interface CustomerPortalProps {
   user: UserAccount;
-  siteConfig: SiteConfig;
-  assets: ResolvedAssetUrls;
   submissions: Submission[];
   complaints: ComplaintF79[];
   pendingInitParams?: { codes: string[]; qty: number } | null;
@@ -70,8 +66,6 @@ interface CustomerPortalProps {
 
 export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   user,
-  siteConfig,
-  assets,
   submissions,
   complaints,
   pendingInitParams,
@@ -94,7 +88,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [showNewModal, setShowNewModal] = useState(Boolean(pendingInitParams));
   const [cloneSource, setCloneSource] = useState<Submission | null>(null);
 
-  // Upload Payment Modal State
   const [paySub, setPaySub] = useState<Submission | null>(null);
   const [payMethod, setPayMethod] = useState('BNI Mobile Banking - Penerimaan Negara (MPN)');
   const [paySender, setPaySender] = useState(user.namaLengkap);
@@ -103,20 +96,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [payFile, setPayFile] = useState<File | null>(null);
   const [payUploading, setPayUploading] = useState(false);
 
-  // Re-Billing Request Modal State
   const [rebillSub, setRebillSub] = useState<Submission | null>(null);
   const [rebillReason, setRebillReason] = useState(
     'Masa berlaku kode billing 7 hari telah habis, mohon diterbitkan kode billing baru.'
   );
 
-  // IKM Survey Modal State
   const [surveySub, setSurveySub] = useState<Submission | null>(null);
   const [ikmScores, setIkmScores] = useState<Record<string, number>>(() =>
     Object.fromEntries(IKM_QUESTIONS.map((q) => [q.id, 4]))
   );
   const [ikmSaran, setIkmSaran] = useState('');
 
-  // F 7.9 Complaint Modal State
   const [compSub, setCompSub] = useState<Submission | null>(null);
   const [compManajemen, setCompManajemen] = useState({
     prosedur: '',
@@ -141,7 +131,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     jenisContoh: string;
   } | null>(null);
 
-  // Profile Form State
   const [profNama, setProfNama] = useState(user.namaLengkap);
   const [profInstansi, setProfInstansi] = useState(user.instansi);
   const [profPekerjaan, setProfPekerjaan] = useState(user.pekerjaan);
@@ -391,12 +380,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     onCreateComplaint(newComp, updatedSub);
 
     const pesanWa =
-      `Halo Admin ${siteConfig.labName},\n\n` +
-      `Saya *${user.namaLengkap}* (${user.instansi}) telah mengirimkan *Form Pengaduan (F 7.9)* di sistem ${siteConfig.appName}.\n` +
+      `Halo Admin BRMP Unggas,\n\n` +
+      `Saya *${user.namaLengkap}* (${user.instansi}) telah mengirimkan *Form Pengaduan (F 7.9)* di sistem KRYPTON.\n` +
       `No. LP: *${newComp.noLp}*\n` +
       `Contoh Uji: *${newComp.jenisContoh}*\n\n` +
       `Mohon konfirmasi terkait tindak lanjut penanganannya. Terima kasih.`;
-    const waUrl = `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(pesanWa)}`;
+    const waUrl = `https://wa.me/6285888245075?text=${encodeURIComponent(pesanWa)}`;
 
     setSubmittedWaModal({
       waUrl,
@@ -428,23 +417,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
-      {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-teal-800 text-white shadow-md">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
-              src={assets.logo}
-              alt="Logo"
+              src="./assets/img/logo.png"
+              alt="Logo BRMP"
               className="h-10 w-10 rounded-xl bg-white p-1 object-contain"
             />
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base tracking-wide">{siteConfig.appName}</span>
+                <span className="font-extrabold text-base tracking-wide">KRYPTON</span>
                 <span className="rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200">
                   Portal Pelanggan
                 </span>
               </div>
-              <p className="text-[11px] text-teal-100 hidden sm:block">{siteConfig.labName}</p>
+              <p className="text-[11px] text-teal-100 hidden sm:block">
+                Laboratorium Pelayanan Kimia BRMP Unggas
+              </p>
             </div>
           </div>
 
@@ -466,7 +456,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
         </div>
 
-        {/* Navigation Sub-tabs */}
         <div className="bg-teal-900/80 border-t border-teal-700/70">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 flex overflow-x-auto gap-1 py-1.5 text-xs font-semibold">
             {[
@@ -1107,7 +1096,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   [
                     'Buka menu Bayar -> Pajak / Penerimaan Negara (MPN G3).',
                     'Tempelkan 15 digit Kode Billing yang disalin dari dashboard.',
-                    'Konfirmasi rincian tagihan Kementerian Pertanian.',
+                    'Konfirmasi rincian tagihan Kementerian Pertanian (BRMP Unggas).',
                     'Selesaikan pembayaran, unduh struk PDF/JPG, lalu unggah pada tombol Upload Bukti Pembayaran.',
                   ],
                 ],
@@ -1228,17 +1217,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         )}
       </main>
 
-      {/* Modals */}
       {showNewModal && (
         <NewSubmissionModal
           user={user}
-          siteConfig={siteConfig}
-          assets={assets}
           existingCount={submissions.length}
           initialParamCodes={pendingInitParams?.codes}
           initialSampleCount={pendingInitParams?.qty}
           cloneSource={cloneSource}
-          onPreviewFile={onPreviewFile}
           onClose={() => {
             setShowNewModal(false);
             setCloneSource(null);
@@ -1459,24 +1444,20 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   rows={2}
                   value={ikmSaran}
                   onChange={(e) => setIkmSaran(e.target.value)}
-                  placeholder={`Tuliskan masukan Anda untuk ${siteConfig.labName}...`}
+                  placeholder="Tuliskan masukan Anda untuk Laboratorium Pelayanan Kimia BRMP Unggas..."
                   className="w-full rounded-xl border border-slate-300 p-3"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                {siteConfig.googleFormIkmUrl ? (
-                  <a
-                    href={siteConfig.googleFormIkmUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] font-semibold text-teal-700 hover:underline"
-                  >
-                    Opsional: Buka juga Google Form IKM Balai ↗
-                  </a>
-                ) : (
-                  <span />
-                )}
+                <a
+                  href="https://forms.gle/3unCbFkn76CGYNcp7"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  Opsional: Buka juga Google Form IKM Balai ↗
+                </a>
                 <div className="flex gap-2">
                   <button
                     type="button"

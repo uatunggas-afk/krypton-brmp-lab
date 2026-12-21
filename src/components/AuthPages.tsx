@@ -13,13 +13,11 @@ import {
   Phone,
   User,
 } from 'lucide-react';
-import type { ResolvedAssetUrls, SiteConfig, UserAccount } from '../types';
+import type { UserAccount } from '../types';
 
 interface AuthPagesProps {
   initialMode: 'login' | 'register';
   users: UserAccount[];
-  siteConfig: SiteConfig;
-  assets: ResolvedAssetUrls;
   onLoginSuccess: (user: UserAccount) => void;
   onRegisterUser: (newUser: Omit<UserAccount, 'id' | 'createdAt' | 'role'>) => void;
   onBackHome: () => void;
@@ -28,8 +26,6 @@ interface AuthPagesProps {
 export const AuthPages: React.FC<AuthPagesProps> = ({
   initialMode,
   users,
-  siteConfig,
-  assets,
   onLoginSuccess,
   onRegisterUser,
   onBackHome,
@@ -38,11 +34,9 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
   const [showPwd, setShowPwd] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Login State
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Register State
   const [namaLengkap, setNamaLengkap] = useState('');
   const [instansi, setInstansi] = useState('');
   const [pekerjaan, setPekerjaan] = useState('');
@@ -111,7 +105,6 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
   return (
     <div className="min-h-screen bg-gradient-to-br from-teal-900 via-teal-800 to-slate-900 flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl grid grid-cols-1 lg:grid-cols-12">
-        {/* Left Branding Panel */}
         <div className="lg:col-span-5 bg-gradient-to-br from-teal-800 to-teal-950 p-7 sm:p-9 text-white flex flex-col justify-between">
           <div>
             <button
@@ -124,19 +117,21 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
 
             <div className="flex items-center gap-3 mb-5">
               <img
-                src={assets.logo}
-                alt="Logo"
+                src="./assets/img/logo.png"
+                alt="Logo BRMP"
                 className="h-12 w-12 rounded-2xl bg-white p-1.5 object-contain shadow-xs"
               />
               <div>
-                <h1 className="text-2xl font-extrabold tracking-wide">{siteConfig.appName}</h1>
-                <p className="text-xs text-teal-200">{siteConfig.labName}</p>
+                <h1 className="text-2xl font-extrabold tracking-wide">KRYPTON</h1>
+                <p className="text-xs text-teal-200">Laboratorium Pelayanan Kimia BRMP</p>
               </div>
             </div>
 
-            <h2 className="text-lg font-bold leading-snug mb-3">{siteConfig.appSubtitle}</h2>
+            <h2 className="text-lg font-bold leading-snug mb-3">
+              Konektivitas Registrasi, Informasi & Pelaporan Laboratorium Terpadu Online
+            </h2>
             <p className="text-xs text-teal-100/85 leading-relaxed mb-6">
-              Kelola permohonan pengujian sampel, kontrak digital F 7.1, tagihan Billing PNBP SIMPONI, hingga pengunduhan LHU PDF terakreditasi KAN {siteConfig.accreditationNumber}.
+              Kelola permohonan pengujian sampel, kontrak digital F 7.1, tagihan Billing PNBP SIMPONI, hingga pengunduhan LHU PDF terakreditasi KAN LP-347-IDN.
             </p>
 
             <div className="space-y-2.5 text-xs">
@@ -155,11 +150,10 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
           </div>
 
           <div className="mt-8 pt-4 border-t border-white/15 text-[11px] text-teal-300">
-            © {new Date().getFullYear()} {siteConfig.institutionName}
+            © {new Date().getFullYear()} Balai Perakitan dan Pengujian Unggas dan Aneka Ternak
           </div>
         </div>
 
-        {/* Right Form Panel */}
         <div className="lg:col-span-7 p-6 sm:p-9 max-h-[92vh] overflow-y-auto">
           <div className="flex gap-2 rounded-xl bg-slate-100 p-1 mb-6">
             <button

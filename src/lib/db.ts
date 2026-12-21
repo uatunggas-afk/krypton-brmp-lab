@@ -1,172 +1,44 @@
 import type {
-  AssetSlotKey,
   BillingStatus,
   ComplaintF79,
-  ResolvedAssetUrls,
-  SiteConfig,
   StatusHistoryEntry,
   StoredFileMeta,
   Submission,
   TestingStatus,
   UserAccount,
 } from '../types';
+import { CLOUD_CONFIG } from '../config/cloudConfig';
 
-const DB_NAME = 'krypton_brmp_prod_v5';
+const DB_NAME = 'krypton_brmp_prod_v6';
 const DB_VERSION = 1;
 const STATE_STORE = 'app_state';
 const FILE_STORE = 'files';
-const STATE_KEY = 'krypton_prod_state_v5';
-const SESSION_KEY = 'krypton_prod_session_v5';
-const CHANNEL_NAME = 'krypton_brmp_prod_sync_v5';
+const STATE_KEY = 'krypton_prod_state_v6';
+const SESSION_KEY = 'krypton_prod_session_v6';
+const CHANNEL_NAME = 'krypton_brmp_prod_sync_v6';
 
 export interface KryptonDatabaseState {
   users: UserAccount[];
   submissions: Submission[];
   complaints: ComplaintF79[];
-  siteConfig: SiteConfig;
   updatedAt: string;
 }
 
-export const DEFAULT_ASSET_URLS: ResolvedAssetUrls = {
-  logo: './assets/img/logo.png',
-  heroBg: './assets/img/bg-lab.jpg',
-  heroCardImg: './assets/img/laboran.jpeg',
-  sertifikatAkreditasi: './assets/img/sertifikat-akreditasi.png',
-  lampiranAkreditasi: './assets/img/lampiran-akreditasi.png',
-  strukturOrganisasi: './assets/img/struktur-organisasi.png',
-  posterPengumuman: './assets/img/popup2.jpeg',
-  bukuPanduanPdf: './assets/panduan/buku-panduan.pdf',
-  templateSuratPdf: './assets/template/template_surat_permohonan.pdf',
-};
-
-export interface AssetSlotDescriptor {
-  key: AssetSlotKey;
-  folder: '/public_html/assets/img/' | '/public_html/assets/dokumen/';
-  fileNameHint: string;
-  title: string;
-  description: string;
-  accept: string;
-  kind: 'image' | 'pdf';
-}
-
-export const ASSET_SLOT_DESCRIPTORS: AssetSlotDescriptor[] = [
-  {
-    key: 'logo',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'logo.png',
-    title: 'Logo Utama Website & Kop Dokumen',
-    description: 'Tampil pada Navbar, Halaman Login, Invoice SIMPONI, dan Kop Kontrak F 7.1.',
-    accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
-    kind: 'image',
-  },
-  {
-    key: 'heroBg',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'bg-lab.jpg',
-    title: 'Gambar Background Header / Hero Beranda',
-    description: 'Gambar latar belakang utama pada bagian atas (Hero Header) halaman depan.',
-    accept: 'image/png,image/jpeg,image/webp',
-    kind: 'image',
-  },
-  {
-    key: 'heroCardImg',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'laboran.jpeg',
-    title: 'Foto Kartu Header (Suasana Laboratorium)',
-    description: 'Foto kegiatan analis/instrumen di sisi kanan header halaman depan.',
-    accept: 'image/png,image/jpeg,image/webp',
-    kind: 'image',
-  },
-  {
-    key: 'sertifikatAkreditasi',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'sertifikat-akreditasi.png',
-    title: 'Sertifikat Akreditasi KAN (ISO/IEC 17025)',
-    description: 'Gambar sertifikat akreditasi laboratorium yang dapat diperbesar pengunjung.',
-    accept: 'image/png,image/jpeg,image/webp',
-    kind: 'image',
-  },
-  {
-    key: 'lampiranAkreditasi',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'lampiran-akreditasi.png',
-    title: 'Lampiran Lingkup Akreditasi',
-    description: 'Gambar lampiran daftar parameter terakreditasi di halaman profil.',
-    accept: 'image/png,image/jpeg,image/webp',
-    kind: 'image',
-  },
-  {
-    key: 'strukturOrganisasi',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'struktur-organisasi.png',
-    title: 'Bagan Struktur Organisasi',
-    description: 'Gambar bagan tata kelola dan struktur organisasi balai/laboratorium.',
-    accept: 'image/png,image/jpeg,image/webp',
-    kind: 'image',
-  },
-  {
-    key: 'posterPengumuman',
-    folder: '/public_html/assets/img/',
-    fileNameHint: 'popup2.jpeg',
-    title: 'Poster Pengumuman / Banner IKM',
-    description: 'Gambar poster pengumuman/IKM yang tampil pada popup beranda.',
-    accept: 'image/png,image/jpeg,image/webp',
-    kind: 'image',
-  },
-  {
-    key: 'bukuPanduanPdf',
-    folder: '/public_html/assets/dokumen/',
-    fileNameHint: 'buku-panduan.pdf',
-    title: 'Dokumen Buku Panduan Pelanggan (.PDF)',
-    description: 'Berkas PDF buku panduan penggunaan aplikasi pada menu atas beranda.',
-    accept: 'application/pdf,.pdf',
-    kind: 'pdf',
-  },
-  {
-    key: 'templateSuratPdf',
-    folder: '/public_html/assets/dokumen/',
-    fileNameHint: 'template_surat_permohonan.pdf',
-    title: 'Template Surat Permohonan Pengujian (.PDF / .DOCX)',
-    description: 'Berkas contoh/template surat permohonan pada formulir pengajuan pelanggan.',
-    accept: '.pdf,.doc,.docx,application/pdf',
-    kind: 'pdf',
-  },
-];
-
-export function createDefaultSiteConfig(): SiteConfig {
-  return {
-    appName: 'KRYPTON',
-    appSubtitle: 'Konektivitas Registrasi, Informasi & Pelaporan Laboratorium Terpadu Online',
-    heroDescription:
-      'Layanan digital pengujian Pakan Ternak, Bahan Pakan Ternak, dan Cairan Rumen pada Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas). Pengajuan sampel, tanda tangan kontrak F 7.1, penerbitan & unggah Billing PNBP SIMPONI, hingga unduh LHU PDF resmi dalam satu alur transparan.',
-    institutionName: 'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)',
-    labName: 'Laboratorium Pelayanan Kimia',
-    accreditationNumber: 'LP-347-IDN',
-    manajerTeknis: 'Devi Alfionita, S.Si',
-    whatsappNumber: '6285888245075',
-    whatsappDisplay: '(+62) 858 8824 5075 (Chat Only)',
-    faxDisplay: '(+62) 251 8240754',
-    emailLayanan: 'brmp.unggas@pertanian.go.id',
-    jamOperasional: 'Senin–Jumat 08.00 – 17.00 WIB',
-    alamatLengkap:
-      'Jl. Raya Veteran III No.1, Banjarwaru, Kecamatan Ciawi, Kabupaten Bogor, Jawa Barat 16720',
-    videoPanduanUrl: 'https://canva.link/e2qbg7dtu7wzfw6',
-    googleFormIkmUrl: 'https://forms.gle/3unCbFkn76CGYNcp7',
-    mapsEmbedUrl:
-      'https://maps.google.com/maps?q=Balai%20Pengujian%20Standar%20Instrumen%20Unggas%20dan%20Aneka%20Ternak%20Ciawi&t=&z=15&ie=UTF8&iwloc=&output=embed',
-    showAnnouncementPopup: false,
-    customAssets: {},
-    extraDocuments: [],
-  };
-}
-
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
-const GOOGLE_SHEETS_WEBHOOK =
-  (import.meta.env.VITE_GOOGLE_SHEETS_WEBHOOK_URL as string | undefined)?.trim() || '';
+const SUPABASE_URL = CLOUD_CONFIG.SUPABASE_PROJECT_URL.replace(/\/+$/, '');
+const SUPABASE_KEY = CLOUD_CONFIG.SUPABASE_ANON_PUBLIC_KEY;
+const GOOGLE_SHEETS_WEBHOOK = CLOUD_CONFIG.GOOGLE_SHEETS_WEBHOOK_URL;
 
 export function isCloudSyncConfigured(): boolean {
   return Boolean(SUPABASE_URL && SUPABASE_KEY);
+}
+
+function supabaseHeaders(extra?: Record<string, string>): Record<string, string> {
+  return {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+    ...extra,
+  };
 }
 
 function openIdb(): Promise<IDBDatabase> {
@@ -291,14 +163,9 @@ export async function saveDataUrlFile(
   await idbSet(FILE_STORE, fileId, dataUrl);
 
   if (isCloudSyncConfigured()) {
-    fetch(`${SUPABASE_URL}/rest/v1/krypton_files`, {
+    await fetch(`${SUPABASE_URL}/rest/v1/krypton_files`, {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates',
-      },
+      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
       body: JSON.stringify({
         file_id: fileId,
         file_name: name,
@@ -307,7 +174,7 @@ export async function saveDataUrlFile(
         data_url: dataUrl,
         uploaded_by: uploadedBy,
       }),
-    }).catch(() => {});
+    });
   }
 
   return meta;
@@ -331,12 +198,7 @@ export async function getStoredFileDataUrl(fileId: string): Promise<string | und
     try {
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/krypton_files?file_id=eq.${encodeURIComponent(fileId)}&select=data_url`,
-        {
-          headers: {
-            apikey: SUPABASE_KEY,
-            Authorization: `Bearer ${SUPABASE_KEY}`,
-          },
-        }
+        { headers: supabaseHeaders() }
       );
       if (res.ok) {
         const rows = (await res.json()) as { data_url: string }[];
@@ -352,27 +214,36 @@ export async function getStoredFileDataUrl(fileId: string): Promise<string | und
   return undefined;
 }
 
-export async function resolveSiteAssetUrls(siteConfig?: SiteConfig): Promise<ResolvedAssetUrls> {
-  const urls: ResolvedAssetUrls = { ...DEFAULT_ASSET_URLS };
-  if (!siteConfig?.customAssets) return urls;
-
-  const entries = Object.entries(siteConfig.customAssets) as [AssetSlotKey, StoredFileMeta | undefined][];
-  await Promise.all(
-    entries.map(async ([slot, meta]) => {
-      if (!meta) return;
-      const dataUrl = await getStoredFileDataUrl(meta.fileId);
-      if (dataUrl) {
-        urls[slot] = dataUrl;
-      }
-    })
-  );
-  return urls;
+function createDefaultAdminUser(): UserAccount {
+  return {
+    id: 'USR_ADMIN_PRIMARY',
+    username: 'admin',
+    password: 'admin123',
+    role: 'admin',
+    namaLengkap: 'Administrator Laboratorium BRMP',
+    instansi: 'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)',
+    pekerjaan: 'Pengelola Layanan & Bendahara Penerimaan',
+    jabatan: 'Administrator & Bendahara PNBP',
+    email: 'brmp.unggas@pertanian.go.id',
+    noHp: '085888245075',
+    alamat: 'Jl. Raya Veteran III No.1, Banjarwaru, Kec. Ciawi, Kab. Bogor, Jawa Barat 16720',
+    createdAt: new Date().toISOString(),
+  };
 }
 
-function enforceBillingExpirationRules(state: KryptonDatabaseState): boolean {
-  let mutated = false;
+function createCleanProductionState(): KryptonDatabaseState {
+  return {
+    users: [createDefaultAdminUser()],
+    submissions: [],
+    complaints: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function enforceBillingExpirationRules(submissions: Submission[]): Submission[] {
   const now = Date.now();
-  for (const sub of state.submissions) {
+  const expiredAdjusted: Submission[] = [];
+  for (const sub of submissions) {
     if (
       sub.billingStatus === 'Menunggu Pembayaran' &&
       sub.activeBilling?.expiresAt &&
@@ -388,69 +259,222 @@ function enforceBillingExpirationRules(state: KryptonDatabaseState): boolean {
         title: 'Masa Berlaku Billing Habis (Kedaluwarsa 7 Hari)',
         note: `Kode Billing ${sub.activeBilling.kodeBilling} melewati tenggat 7 hari. Pelanggan dapat mengajukan penerbitan Billing Baru.`,
       });
-      mutated = true;
+      expiredAdjusted.push(sub);
     }
   }
-  return mutated;
+  return expiredAdjusted;
 }
 
-// Clean Production State: NO fake demo customers or fake submissions!
-// Only initial Administrator account (matching original BRMP Lab System: admin / admin123, changeable in Admin Settings).
-function createCleanProductionState(): KryptonDatabaseState {
-  const nowIso = new Date().toISOString();
-  const initialAdmin: UserAccount = {
-    id: 'USR_ADMIN_PRIMARY',
-    username: 'admin',
-    password: 'admin123',
-    role: 'admin',
-    namaLengkap: 'Administrator Laboratorium BRMP',
-    instansi: 'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)',
-    pekerjaan: 'Pengelola Layanan & Bendahara Penerimaan',
-    jabatan: 'Administrator & Bendahara PNBP',
-    email: 'brmp.unggas@pertanian.go.id',
-    noHp: '085888245075',
-    alamat: 'Jl. Raya Veteran III No.1, Banjarwaru, Kec. Ciawi, Kab. Bogor, Jawa Barat 16720',
-    createdAt: nowIso,
-  };
+// === ROW-LEVEL CLOUD OPERATIONS (SAFE FOR CONCURRENT CUSTOMERS & ADMIN) ===
 
-  return {
-    users: [initialAdmin],
-    submissions: [],
-    complaints: [],
-    siteConfig: createDefaultSiteConfig(),
-    updatedAt: nowIso,
+export async function upsertUserRecord(user: UserAccount, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+  const exists = currentState.users.some((u) => u.id === user.id);
+  const nextUsers = exists
+    ? currentState.users.map((u) => (u.id === user.id ? user : u))
+    : [...currentState.users, user];
+  const next: KryptonDatabaseState = { ...currentState, users: nextUsers, updatedAt: new Date().toISOString() };
+
+  await idbSet(STATE_STORE, STATE_KEY, next);
+  notifyAllTabs();
+
+  if (isCloudSyncConfigured()) {
+    await fetch(`${SUPABASE_URL}/rest/v1/krypton_users`, {
+      method: 'POST',
+      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+      body: JSON.stringify({
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        payload: user,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  }
+  return next;
+}
+
+export async function deleteUserRecord(userId: string, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+  const next: KryptonDatabaseState = {
+    ...currentState,
+    users: currentState.users.filter((u) => u.id !== userId),
+    updatedAt: new Date().toISOString(),
   };
+  await idbSet(STATE_STORE, STATE_KEY, next);
+  notifyAllTabs();
+
+  if (isCloudSyncConfigured()) {
+    await fetch(`${SUPABASE_URL}/rest/v1/krypton_users?id=eq.${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      headers: supabaseHeaders(),
+    });
+  }
+  return next;
+}
+
+export async function upsertSubmissionRecord(sub: Submission, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+  const exists = currentState.submissions.some((s) => s.id === sub.id);
+  const nextSubs = exists
+    ? currentState.submissions.map((s) => (s.id === sub.id ? sub : s))
+    : [sub, ...currentState.submissions];
+  const next: KryptonDatabaseState = { ...currentState, submissions: nextSubs, updatedAt: new Date().toISOString() };
+
+  await idbSet(STATE_STORE, STATE_KEY, next);
+  notifyAllTabs();
+
+  if (isCloudSyncConfigured()) {
+    await fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions`, {
+      method: 'POST',
+      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+      body: JSON.stringify({
+        id: sub.id,
+        kode_order: sub.kodeOrder,
+        pelanggan_id: sub.pelangganId,
+        payload: sub,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  }
+  return next;
+}
+
+export async function deleteSubmissionRecord(subId: string, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+  const next: KryptonDatabaseState = {
+    ...currentState,
+    submissions: currentState.submissions.filter((s) => s.id !== subId),
+    complaints: currentState.complaints.filter((c) => c.submissionId !== subId),
+    updatedAt: new Date().toISOString(),
+  };
+  await idbSet(STATE_STORE, STATE_KEY, next);
+  notifyAllTabs();
+
+  if (isCloudSyncConfigured()) {
+    await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions?id=eq.${encodeURIComponent(subId)}`, {
+        method: 'DELETE',
+        headers: supabaseHeaders(),
+      }),
+      fetch(`${SUPABASE_URL}/rest/v1/krypton_complaints?submission_id=eq.${encodeURIComponent(subId)}`, {
+        method: 'DELETE',
+        headers: supabaseHeaders(),
+      }),
+    ]);
+  }
+  return next;
+}
+
+export async function upsertComplaintRecord(
+  complaint: ComplaintF79,
+  currentState: KryptonDatabaseState,
+  updatedSub?: Submission
+): Promise<KryptonDatabaseState> {
+  const exists = currentState.complaints.some((c) => c.id === complaint.id);
+  const nextComplaints = exists
+    ? currentState.complaints.map((c) => (c.id === complaint.id ? complaint : c))
+    : [complaint, ...currentState.complaints];
+  const nextSubs = updatedSub
+    ? currentState.submissions.map((s) => (s.id === updatedSub.id ? updatedSub : s))
+    : currentState.submissions;
+
+  const next: KryptonDatabaseState = {
+    ...currentState,
+    submissions: nextSubs,
+    complaints: nextComplaints,
+    updatedAt: new Date().toISOString(),
+  };
+  await idbSet(STATE_STORE, STATE_KEY, next);
+  notifyAllTabs();
+
+  if (isCloudSyncConfigured()) {
+    const reqs: Promise<Response>[] = [
+      fetch(`${SUPABASE_URL}/rest/v1/krypton_complaints`, {
+        method: 'POST',
+        headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+        body: JSON.stringify({
+          id: complaint.id,
+          submission_id: complaint.submissionId,
+          pelanggan_id: complaint.pelangganId,
+          payload: complaint,
+          updated_at: new Date().toISOString(),
+        }),
+      }),
+    ];
+    if (updatedSub) {
+      reqs.push(
+        fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions`, {
+          method: 'POST',
+          headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+          body: JSON.stringify({
+            id: updatedSub.id,
+            kode_order: updatedSub.kodeOrder,
+            pelanggan_id: updatedSub.pelangganId,
+            payload: updatedSub,
+            updated_at: new Date().toISOString(),
+          }),
+        })
+      );
+    }
+    await Promise.all(reqs);
+  }
+  return next;
 }
 
 export async function loadDatabaseState(): Promise<KryptonDatabaseState> {
   if (isCloudSyncConfigured()) {
     try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/krypton_state_kv?key=eq.${encodeURIComponent(STATE_KEY)}&select=payload`,
-        {
-          headers: {
-            apikey: SUPABASE_KEY,
-            Authorization: `Bearer ${SUPABASE_KEY}`,
-          },
+      const [uRes, sRes, cRes] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/krypton_users?select=payload`, { headers: supabaseHeaders() }),
+        fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions?select=payload`, { headers: supabaseHeaders() }),
+        fetch(`${SUPABASE_URL}/rest/v1/krypton_complaints?select=payload`, { headers: supabaseHeaders() }),
+      ]);
+
+      if (uRes.ok && sRes.ok && cRes.ok) {
+        const uRows = (await uRes.json()) as { payload: UserAccount }[];
+        const sRows = (await sRes.json()) as { payload: Submission }[];
+        const cRows = (await cRes.json()) as { payload: ComplaintF79 }[];
+
+        let users = uRows.map((r) => r.payload);
+        // Bootstrap initial admin in Supabase if table is still empty
+        if (!users.some((u) => u.role === 'admin')) {
+          const defaultAdmin = createDefaultAdminUser();
+          users = [defaultAdmin, ...users];
+          fetch(`${SUPABASE_URL}/rest/v1/krypton_users`, {
+            method: 'POST',
+            headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+            body: JSON.stringify({
+              id: defaultAdmin.id,
+              username: defaultAdmin.username,
+              role: defaultAdmin.role,
+              payload: defaultAdmin,
+            }),
+          }).catch(() => {});
         }
-      );
-      if (res.ok) {
-        const rows = (await res.json()) as { payload: KryptonDatabaseState }[];
-        if (rows[0]?.payload) {
-          const cloudState: KryptonDatabaseState = {
-            ...rows[0].payload,
-            siteConfig: {
-              ...createDefaultSiteConfig(),
-              ...(rows[0].payload.siteConfig || {}),
-            },
-          };
-          enforceBillingExpirationRules(cloudState);
-          await idbSet(STATE_STORE, STATE_KEY, cloudState);
-          return cloudState;
+
+        const submissions = sRows.map((r) => r.payload);
+        const expired = enforceBillingExpirationRules(submissions);
+        for (const exp of expired) {
+          fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions`, {
+            method: 'POST',
+            headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
+            body: JSON.stringify({
+              id: exp.id,
+              kode_order: exp.kodeOrder,
+              pelanggan_id: exp.pelangganId,
+              payload: exp,
+            }),
+          }).catch(() => {});
         }
+
+        const cloudState: KryptonDatabaseState = {
+          users,
+          submissions,
+          complaints: cRows.map((r) => r.payload),
+          updatedAt: new Date().toISOString(),
+        };
+        await idbSet(STATE_STORE, STATE_KEY, cloudState);
+        return cloudState;
       }
     } catch {
-      // fallback to IndexedDB
+      // fallback to IndexedDB cache if offline
     }
   }
 
@@ -458,99 +482,10 @@ export async function loadDatabaseState(): Promise<KryptonDatabaseState> {
   if (!local) {
     local = createCleanProductionState();
     await idbSet(STATE_STORE, STATE_KEY, local);
-  } else {
-    if (!local.siteConfig) {
-      local.siteConfig = createDefaultSiteConfig();
-    }
-    if (enforceBillingExpirationRules(local)) {
-      await idbSet(STATE_STORE, STATE_KEY, local);
-    }
+  } else if (enforceBillingExpirationRules(local.submissions).length > 0) {
+    await idbSet(STATE_STORE, STATE_KEY, local);
   }
   return local;
-}
-
-export async function saveDatabaseState(state: KryptonDatabaseState): Promise<void> {
-  const next: KryptonDatabaseState = {
-    ...state,
-    updatedAt: new Date().toISOString(),
-  };
-  await idbSet(STATE_STORE, STATE_KEY, next);
-  notifyAllTabs();
-
-  if (isCloudSyncConfigured()) {
-    fetch(`${SUPABASE_URL}/rest/v1/krypton_state_kv`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates',
-      },
-      body: JSON.stringify({
-        key: STATE_KEY,
-        payload: next,
-        updated_at: next.updatedAt,
-      }),
-    }).catch(() => {});
-  }
-}
-
-export async function exportFullBackupJson(state: KryptonDatabaseState): Promise<string> {
-  const fileIds = new Set<string>();
-  Object.values(state.siteConfig.customAssets || {}).forEach((m) => m && fileIds.add(m.fileId));
-  (state.siteConfig.extraDocuments || []).forEach((d) => fileIds.add(d.file.fileId));
-  state.submissions.forEach((s) => {
-    if (s.suratPermohonan) fileIds.add(s.suratPermohonan.fileId);
-    if (s.activeBilling?.fileBilling) fileIds.add(s.activeBilling.fileBilling.fileId);
-    s.billingHistory.forEach((b) => b.fileBilling && fileIds.add(b.fileBilling.fileId));
-    if (s.paymentProof?.fileBukti) fileIds.add(s.paymentProof.fileBukti.fileId);
-    if (s.fileLhu) fileIds.add(s.fileLhu.fileId);
-  });
-  state.complaints.forEach((c) => {
-    if (c.filePendukung) fileIds.add(c.filePendukung.fileId);
-    if (c.fileTanggapanAdmin) fileIds.add(c.fileTanggapanAdmin.fileId);
-  });
-
-  const filesPayload: Record<string, string> = {};
-  for (const fid of fileIds) {
-    const dataUrl = await getStoredFileDataUrl(fid);
-    if (dataUrl) filesPayload[fid] = dataUrl;
-  }
-
-  return JSON.stringify(
-    {
-      version: 'krypton-brmp-v5',
-      exportedAt: new Date().toISOString(),
-      state,
-      files: filesPayload,
-    },
-    null,
-    2
-  );
-}
-
-export async function importFullBackupJson(rawJson: string): Promise<KryptonDatabaseState> {
-  const parsed = JSON.parse(rawJson) as {
-    state: KryptonDatabaseState;
-    files?: Record<string, string>;
-  };
-  if (!parsed?.state?.users) {
-    throw new Error('Format file backup tidak valid.');
-  }
-  if (parsed.files) {
-    for (const [fid, dataUrl] of Object.entries(parsed.files)) {
-      await idbSet(FILE_STORE, fid, dataUrl);
-    }
-  }
-  const mergedState: KryptonDatabaseState = {
-    ...parsed.state,
-    siteConfig: {
-      ...createDefaultSiteConfig(),
-      ...(parsed.state.siteConfig || {}),
-    },
-  };
-  await saveDatabaseState(mergedState);
-  return mergedState;
 }
 
 export function getSavedSessionUserId(): string | null {

@@ -12,7 +12,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import type { ResolvedAssetUrls, SiteConfig, StoredFileMeta, Submission, UserAccount } from '../types';
+import type { StoredFileMeta, Submission, UserAccount } from '../types';
 import {
   F71_GRID_CODES,
   KONTRAK_F71_GRID,
@@ -31,33 +31,26 @@ import { generateSimpleOfficialPdfDataUrl } from '../lib/pdfGenerator';
 
 interface NewSubmissionModalProps {
   user: UserAccount;
-  siteConfig: SiteConfig;
-  assets: ResolvedAssetUrls;
   existingCount: number;
   initialParamCodes?: string[];
   initialSampleCount?: number;
   cloneSource?: Submission | null;
-  onPreviewFile: (file: StoredFileMeta, title?: string) => void;
   onClose: () => void;
   onSubmitNew: (newSubmission: Submission) => void;
 }
 
 export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   user,
-  siteConfig,
-  assets,
   existingCount,
   initialParamCodes,
   initialSampleCount,
   cloneSource,
-  onPreviewFile,
   onClose,
   onSubmitNew,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [useProfileData, setUseProfileData] = useState(true);
 
-  // Step 1 Fields
   const [namaPemohon, setNamaPemohon] = useState(cloneSource?.namaPemohon || user.namaLengkap);
   const [pekerjaan, setPekerjaan] = useState(cloneSource?.pekerjaan || user.pekerjaan);
   const [namaInstansi, setNamaInstansi] = useState(cloneSource?.namaInstansi || user.instansi);
@@ -75,13 +68,12 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   const [beratSatuan, setBeratSatuan] = useState<'gram' | 'kg' | 'ml' | 'liter'>('gram');
   const [catatanPemohon, setCatatanPemohon] = useState(cloneSource?.catatanPemohon || '');
 
-  // Step 2 Fields: starts UNCHECKED ([]) unless explicitly passed from simulator or cloned!
+  // Starts UNCHECKED ([]) unless passed from simulator or cloned
   const [selectedCodes, setSelectedCodes] = useState<string[]>(
     cloneSource?.selectedParamCodes || initialParamCodes || []
   );
   const [depNotice, setDepNotice] = useState<string | null>(null);
 
-  // Step 3 Fields
   const [suratMode, setSuratMode] = useState<'digital' | 'upload'>('digital');
   const [uploadedSuratFile, setUploadedSuratFile] = useState<File | null>(null);
   const [tandaTanganKontrak, setTandaTanganKontrak] = useState('');
@@ -192,10 +184,10 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
       } else {
         const autoPdf = generateSimpleOfficialPdfDataUrl(
           'SURAT PERMOHONAN PENGUJIAN SAMPEL LABORATORIUM',
-          `${namaInstansi} -> ${siteConfig.labName}`,
+          `${namaInstansi} -> Laboratorium Pelayanan Kimia BRMP Unggas`,
           [
             `Tanggal Surat   : ${new Date().toLocaleDateString('id-ID')}`,
-            `Kepada Yth.     : Kepala ${siteConfig.institutionName}`,
+            'Kepada Yth.     : Kepala Balai Perakitan dan Pengujian Unggas dan Aneka Ternak di Bogor',
             '',
             '## IDENTITAS PEMOHON',
             `Nama Pemohon    : ${namaPemohon}`,
@@ -210,7 +202,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
             `Parameter Uji   : ${calc.labels.join(', ')}`,
             `Estimasi Biaya  : ${formatRupiah(calc.grandTotal)} (PP No. 28 Tahun 2023)`,
             '',
-            `Disahkan secara digital melalui ${siteConfig.appName} oleh: ${namaPemohon}`,
+            `Disahkan secara digital melalui KRYPTON oleh: ${namaPemohon}`,
           ]
         );
         const safeName = namaPemohon.replace(/[^A-Za-z0-9]/g, '_');
@@ -255,7 +247,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
           ketersediaanBahanKimia: true,
           kesanggupan14HariKerja: true,
           keabsahanMetodeUji: true,
-          manajerTeknis: siteConfig.manajerTeknis,
+          manajerTeknis: 'Devi Alfionita, S.Si',
           catatanKontrak:
             catatanKontrak.trim() ||
             (otherParamsForF71.length > 0 ? `Parameter lainnya: ${otherParamsForF71.join(', ')}` : ''),
@@ -303,7 +295,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
               Formulir Pengajuan Pengujian Laboratorium
             </h2>
             <p className="text-xs text-teal-100">
-              {siteConfig.labName} • Standar SNI ISO/IEC 17025:2017 ({siteConfig.accreditationNumber})
+              Laboratorium Pelayanan Kimia BRMP Unggas • Standar SNI ISO/IEC 17025:2017 (LP-347-IDN)
             </p>
           </div>
           <button
@@ -726,29 +718,14 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                       />
                     </label>
                     <div className="mt-2 text-center">
-                      {siteConfig.customAssets?.templateSuratPdf ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onPreviewFile(
-                              siteConfig.customAssets!.templateSuratPdf!,
-                              'Template Surat Permohonan'
-                            )
-                          }
-                          className="text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer"
-                        >
-                          Unduh Contoh Format Surat Permohonan
-                        </button>
-                      ) : (
-                        <a
-                          href={assets.templateSuratPdf}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[11px] font-semibold text-teal-700 hover:underline"
-                        >
-                          Unduh Contoh Format Surat Permohonan (.PDF)
-                        </a>
-                      )}
+                      <a
+                        href="./assets/template/template_surat_permohonan.pdf"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-semibold text-teal-700 hover:underline"
+                      >
+                        Unduh Contoh Format Surat Permohonan (.PDF)
+                      </a>
                     </div>
                   </div>
                 )}
@@ -766,12 +743,12 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                 </div>
 
                 <div className="doc-serif rounded-xl border border-slate-400 bg-slate-50/40 p-4 text-[10.5pt] text-slate-900 space-y-2.5">
-                  <div className="flex flex-wrap justify-between border-b border-slate-400 pb-2 font-bold uppercase">
-                    <span>{siteConfig.labName}</span>
+                  <div className="flex flex-wrap justify-between border-b border-slate-400 pb-2 font-bold">
+                    <span>LABORATORIUM PELAYANAN KIMIA — BRMP UNGGAS</span>
                     <span>Dokumen F 7.1 • Revisi 1/1</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10pt]">
-                    <div><strong>Pihak I (Penguji):</strong> {siteConfig.labName} (Manajer Teknis: {siteConfig.manajerTeknis})</div>
+                    <div><strong>Pihak I (Penguji):</strong> Lab Pelayanan Kimia BRMP Unggas (Manajer Teknis: Devi Alfionita, S.Si)</div>
                     <div><strong>Pihak II (Pemohon):</strong> {namaPemohon} — {namaInstansi}</div>
                     <div><strong>Contoh Uji:</strong> {jenisContoh} ({deskripsiContoh}) • {jumlahSampel} Sampel @ {beratNilai} {beratSatuan}</div>
                     <div><strong>Kesanggupan SLA:</strong> 14 Hari Kerja sejak sampel diterima • Total: {formatRupiah(calc.grandTotal)}</div>

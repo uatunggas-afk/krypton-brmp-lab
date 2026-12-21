@@ -4,19 +4,20 @@ import {
   Bell,
   CheckCircle2,
   CreditCard,
+  Database,
   Download,
   Eye,
   FileCheck2,
   FileSpreadsheet,
   FileText,
   FlaskConical,
-  FolderOpen,
   Home,
   KeyRound,
   LayoutDashboard,
   LogOut,
   MessageSquareWarning,
   Printer,
+  RefreshCw,
   Search,
   Send,
   Sparkles,
@@ -29,8 +30,6 @@ import {
 import type {
   BillingRecord,
   ComplaintF79,
-  ResolvedAssetUrls,
-  SiteConfig,
   StoredFileMeta,
   Submission,
   TestingStatus,
@@ -52,25 +51,19 @@ import {
 } from '../lib/db';
 import { generateSimpleOfficialPdfDataUrl } from '../lib/pdfGenerator';
 import type { OfficialDocMode } from './OfficialDocumentsModal';
-import { AssetManagerPanel } from './AssetManagerPanel';
 
 interface AdminPortalProps {
   adminUser: UserAccount;
   users: UserAccount[];
   submissions: Submission[];
   complaints: ComplaintF79[];
-  siteConfig: SiteConfig;
-  assets: ResolvedAssetUrls;
-  onUpdateSiteConfig: (next: SiteConfig) => void;
+  onRefreshCloud: () => void;
   onUpdateAdminAccount: (updated: UserAccount) => void;
   onDeleteCustomerUser: (userId: string) => void;
   onUpdateSubmission: (updated: Submission) => void;
   onDeleteSubmission: (id: string) => void;
   onUpdateComplaint: (updated: ComplaintF79) => void;
-  onExportBackup: () => void;
-  onImportBackup: (file: File) => void;
   onPreviewFile: (file: StoredFileMeta, title?: string) => void;
-  onPreviewUrl: (url: string, title: string, kind: 'image' | 'pdf') => void;
   onOpenOfficialDoc: (doc: OfficialDocMode) => void;
   onBackLanding: () => void;
   onLogout: () => void;
@@ -82,31 +75,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   users,
   submissions,
   complaints,
-  siteConfig,
-  assets,
-  onUpdateSiteConfig,
+  onRefreshCloud,
   onUpdateAdminAccount,
   onDeleteCustomerUser,
   onUpdateSubmission,
   onDeleteSubmission,
   onUpdateComplaint,
-  onExportBackup,
-  onImportBackup,
   onPreviewFile,
-  onPreviewUrl,
   onOpenOfficialDoc,
   onBackLanding,
   onLogout,
   onNotify,
 }) => {
-  const [nav, setNav] = useState<
-    'dashboard' | 'billing' | 'pengajuan' | 'lhu' | 'pengaduan_ikm' | 'cpanel_assets' | 'pelanggan'
-  >('dashboard');
+  const [nav, setNav] = useState<'dashboard' | 'billing' | 'pengajuan' | 'lhu' | 'pengaduan_ikm' | 'pelanggan'>('dashboard');
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('semua');
   const [billingFilter, setBillingFilter] = useState<string>('semua');
 
-  // 1. Billing Upload / Issue Modal State
   const [billTarget, setBillTarget] = useState<Submission | null>(null);
   const [kodeBilling, setKodeBilling] = useState('');
   const [nominalBilling, setNominalBilling] = useState(0);
@@ -116,34 +101,31 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [billFile, setBillFile] = useState<File | null>(null);
   const [billSaving, setBillSaving] = useState(false);
 
-  // 2. Verify Payment Proof Modal State
   const [verifyTarget, setVerifyTarget] = useState<Submission | null>(null);
   const [verifyKwitansi, setVerifyKwitansi] = useState('');
   const [rejectPayReason, setRejectPayReason] = useState('');
 
-  // 3. Update Testing Stage / LP Modal State
   const [stageTarget, setStageTarget] = useState<Submission | null>(null);
   const [nextStage, setNextStage] = useState<TestingStatus>('Sampel Diterima');
   const [customNoLp, setCustomNoLp] = useState('');
   const [customNoSampel, setCustomNoSampel] = useState('');
   const [stageNote, setStageNote] = useState('');
 
-  // 4. Upload LHU PDF Modal State
   const [lhuTarget, setLhuTarget] = useState<Submission | null>(null);
   const [lhuFile, setLhuFile] = useState<File | null>(null);
   const [lhuNote, setLhuNote] = useState('Laporan Hasil Uji (LHU) telah disahkan Manajer Teknis.');
   const [lhuSaving, setLhuSaving] = useState(false);
 
-  // 5. Respond to Complaint F 7.9 Modal State
   const [replyComp, setReplyComp] = useState<ComplaintF79 | null>(null);
   const [replyStatus, setReplyStatus] = useState<'Ditindaklanjuti' | 'Selesai'>('Selesai');
   const [replyText, setReplyText] = useState('');
 
-  // 6. Admin Credentials Form
   const [admNama, setAdmNama] = useState(adminUser.namaLengkap);
   const [admUsername, setAdmUsername] = useState(adminUser.username);
   const [admEmail, setAdmEmail] = useState(adminUser.email);
   const [admNewPwd, setAdmNewPwd] = useState('');
+
+  const cloudActive = isCloudSyncConfigured();
 
   const sortedSubs = useMemo(
     () =>
@@ -237,7 +219,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       } else {
         const pdfDataUrl = generateSimpleOfficialPdfDataUrl(
           'SURAT TAGIHAN BILLING PNBP RESMI (SIMPONI)',
-          `Bendahara Penerimaan - ${siteConfig.institutionName}`,
+          'Bendahara Penerimaan - Balai Perakitan dan Pengujian Unggas dan Aneka Ternak',
           [
             `## TERBITAN BILLING #${nextVersion}`,
             `Kode Billing SIMPONI : ${kodeBilling.trim()}`,
@@ -474,7 +456,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       ...replyComp,
       statusPenanganan: replyStatus,
       tanggapanAdmin: replyText.trim(),
-      tindakLanjutOleh: `${adminUser.namaLengkap} / ${siteConfig.manajerTeknis}`,
+      tindakLanjutOleh: `${adminUser.namaLengkap} / Devi Alfionita, S.Si`,
       resolvedAt: replyStatus === 'Selesai' ? new Date().toISOString() : undefined,
     };
     onUpdateComplaint(updated);
@@ -524,7 +506,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Rekapitulasi_${siteConfig.appName}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Rekapitulasi_KRYPTON_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     onNotify('Berkas CSV Rekapitulasi (Excel-ready) berhasil diunduh!', 'success');
@@ -570,12 +552,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div className="p-5 border-b border-teal-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img
-                src={assets.logo}
-                alt="Logo"
+                src="./assets/img/logo.png"
+                alt="Logo BRMP"
                 className="h-10 w-10 rounded-xl bg-white p-1 object-contain"
               />
               <div>
-                <div className="font-extrabold text-base tracking-wide">{siteConfig.appName}</div>
+                <div className="font-extrabold text-base tracking-wide">KRYPTON</div>
                 <div className="text-[11px] text-emerald-300 font-semibold">
                   Admin & Bendahara Lab
                 </div>
@@ -595,7 +577,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               ['pengajuan', 'Kelola Pengajuan & LP', FlaskConical, kpis.perluTinjau],
               ['lhu', 'Laporan Hasil Uji (LHU)', FileCheck2, 0],
               ['pengaduan_ikm', 'Pengaduan F 7.9 & IKM', MessageSquareWarning, openComplaintsCount],
-              ['cpanel_assets', 'Manajer Aset & Website', FolderOpen, 0],
               ['pelanggan', 'Pelanggan & Akun Admin', Users, 0],
             ].map(([id, label, IconComp, badgeCount]) => {
               const Icon = IconComp as React.ElementType;
@@ -636,9 +617,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div className="p-4 border-t border-teal-800 space-y-2 text-xs">
           <div className="rounded-xl bg-teal-950/70 p-3">
             <div className="font-bold text-white truncate">{adminUser.namaLengkap}</div>
-            <div className="text-[11px] text-teal-300 flex items-center gap-1.5 mt-0.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              {isCloudSyncConfigured() ? 'Cloud Supabase Aktif' : 'Penyimpanan Lokal Aktif'}
+            <div className="text-[11px] flex items-center gap-1.5 mt-1">
+              <Database className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span className={cloudActive ? 'text-emerald-300 font-semibold' : 'text-amber-300'}>
+                {cloudActive ? 'Database Cloud Terpusat' : 'Penyimpanan Browser Lokal'}
+              </span>
             </div>
           </div>
 
@@ -671,22 +654,30 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {nav === 'pengajuan' && 'Kelola Permohonan, Nomor LP & Tahapan Pengujian'}
               {nav === 'lhu' && 'Penerbitan Laporan Hasil Uji (LHU PDF Resmi)'}
               {nav === 'pengaduan_ikm' && 'Penanganan Pengaduan F 7.9 & Analitik Survei IKM'}
-              {nav === 'cpanel_assets' && 'Manajer File Aset, Gambar Header & Dokumen (cPanel Web)'}
               {nav === 'pelanggan' && 'Direktori Pelanggan & Keamanan Akun Administrator'}
             </h1>
             <p className="text-xs text-slate-500">
-              {siteConfig.institutionName} • ISO/IEC 17025:2017 ({siteConfig.accreditationNumber})
+              Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas) • ISO/IEC 17025:2017 (LP-347-IDN)
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onRefreshCloud}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              title="Segarkan Data Terbaru"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-teal-700" />
+              Sinkronkan
+            </button>
             <button
               type="button"
               onClick={handleExportCsv}
               className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-bold text-teal-800 shadow-2xs hover:bg-teal-50 cursor-pointer"
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-              Ekspor CSV Rekapitulasi
+              Ekspor CSV
             </button>
             <button
               type="button"
@@ -703,21 +694,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </button>
           </div>
         </div>
-
-        {/* VIEW: CPANEL ASSET & WEBSITE MANAGER */}
-        {nav === 'cpanel_assets' && (
-          <AssetManagerPanel
-            siteConfig={siteConfig}
-            resolvedAssets={assets}
-            adminName={adminUser.namaLengkap}
-            onUpdateSiteConfig={onUpdateSiteConfig}
-            onPreviewFile={onPreviewFile}
-            onPreviewUrl={onPreviewUrl}
-            onExportBackup={onExportBackup}
-            onImportBackup={onImportBackup}
-            onNotify={onNotify}
-          />
-        )}
 
         {/* VIEW 1: DASHBOARD & ACTION QUEUES */}
         {nav === 'dashboard' && (
@@ -739,7 +715,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* Queue 1 */}
               <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
@@ -785,7 +760,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 )}
               </div>
 
-              {/* Queue 2 */}
               <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-blue-800">
@@ -837,7 +811,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 )}
               </div>
 
-              {/* Queue 3 */}
               <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-purple-800">
@@ -1292,7 +1265,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         {/* VIEW 6: CUSTOMERS & ADMIN SECURITY */}
         {nav === 'pelanggan' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Customer Directory */}
             <div className="lg:col-span-7 rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">
@@ -1364,7 +1336,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               )}
             </div>
 
-            {/* Admin Account & Password Settings */}
             <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4 text-xs">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -1431,7 +1402,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         )}
       </main>
 
-      {/* MODAL 1: ISSUE / UPLOAD BILLING SIMPONI BENDAHARA */}
+      {/* Modals */}
       {billTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs max-h-[92vh] overflow-y-auto">
@@ -1580,7 +1551,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
       )}
 
-      {/* MODAL 2: VERIFY PAYMENT PROOF */}
       {verifyTarget && verifyTarget.paymentProof && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs space-y-4">
@@ -1687,7 +1657,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
       )}
 
-      {/* MODAL 3: UPDATE TESTING STAGE & LP NUMBER */}
       {stageTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs">
@@ -1781,7 +1750,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
       )}
 
-      {/* MODAL 4: UPLOAD LHU PDF */}
       {lhuTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs">
@@ -1847,7 +1815,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
       )}
 
-      {/* MODAL 5: RESPOND TO COMPLAINT F 7.9 */}
       {replyComp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs">
