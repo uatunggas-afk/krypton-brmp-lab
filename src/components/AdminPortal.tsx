@@ -10,18 +10,18 @@ import {
   FileSpreadsheet,
   FileText,
   FlaskConical,
+  FolderOpen,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   MessageSquareWarning,
   Printer,
-  RefreshCw,
   Search,
   Send,
   Sparkles,
   Trash2,
   Upload,
-  UserCheck,
   Users,
   X,
   XCircle,
@@ -29,6 +29,8 @@ import {
 import type {
   BillingRecord,
   ComplaintF79,
+  ResolvedAssetUrls,
+  SiteConfig,
   StoredFileMeta,
   Submission,
   TestingStatus,
@@ -50,19 +52,26 @@ import {
 } from '../lib/db';
 import { generateSimpleOfficialPdfDataUrl } from '../lib/pdfGenerator';
 import type { OfficialDocMode } from './OfficialDocumentsModal';
+import { AssetManagerPanel } from './AssetManagerPanel';
 
 interface AdminPortalProps {
   adminUser: UserAccount;
   users: UserAccount[];
   submissions: Submission[];
   complaints: ComplaintF79[];
+  siteConfig: SiteConfig;
+  assets: ResolvedAssetUrls;
+  onUpdateSiteConfig: (next: SiteConfig) => void;
+  onUpdateAdminAccount: (updated: UserAccount) => void;
+  onDeleteCustomerUser: (userId: string) => void;
   onUpdateSubmission: (updated: Submission) => void;
   onDeleteSubmission: (id: string) => void;
   onUpdateComplaint: (updated: ComplaintF79) => void;
-  onResetDemoData: () => void;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => void;
   onPreviewFile: (file: StoredFileMeta, title?: string) => void;
+  onPreviewUrl: (url: string, title: string, kind: 'image' | 'pdf') => void;
   onOpenOfficialDoc: (doc: OfficialDocMode) => void;
-  onSwitchToCustomerDemo?: () => void;
   onBackLanding: () => void;
   onLogout: () => void;
   onNotify: (msg: string, type?: 'success' | 'info' | 'error') => void;
@@ -73,18 +82,26 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   users,
   submissions,
   complaints,
+  siteConfig,
+  assets,
+  onUpdateSiteConfig,
+  onUpdateAdminAccount,
+  onDeleteCustomerUser,
   onUpdateSubmission,
   onDeleteSubmission,
   onUpdateComplaint,
-  onResetDemoData,
+  onExportBackup,
+  onImportBackup,
   onPreviewFile,
+  onPreviewUrl,
   onOpenOfficialDoc,
-  onSwitchToCustomerDemo,
   onBackLanding,
   onLogout,
   onNotify,
 }) => {
-  const [nav, setNav] = useState<'dashboard' | 'billing' | 'pengajuan' | 'lhu' | 'pengaduan_ikm' | 'pelanggan'>('dashboard');
+  const [nav, setNav] = useState<
+    'dashboard' | 'billing' | 'pengajuan' | 'lhu' | 'pengaduan_ikm' | 'cpanel_assets' | 'pelanggan'
+  >('dashboard');
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('semua');
   const [billingFilter, setBillingFilter] = useState<string>('semua');
@@ -113,7 +130,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   // 4. Upload LHU PDF Modal State
   const [lhuTarget, setLhuTarget] = useState<Submission | null>(null);
-  const [lhuMode, setLhuMode] = useState<'upload' | 'demo_pdf'>('upload');
   const [lhuFile, setLhuFile] = useState<File | null>(null);
   const [lhuNote, setLhuNote] = useState('Laporan Hasil Uji (LHU) telah disahkan Manajer Teknis.');
   const [lhuSaving, setLhuSaving] = useState(false);
@@ -122,6 +138,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [replyComp, setReplyComp] = useState<ComplaintF79 | null>(null);
   const [replyStatus, setReplyStatus] = useState<'Ditindaklanjuti' | 'Selesai'>('Selesai');
   const [replyText, setReplyText] = useState('');
+
+  // 6. Admin Credentials Form
+  const [admNama, setAdmNama] = useState(adminUser.namaLengkap);
+  const [admUsername, setAdmUsername] = useState(adminUser.username);
+  const [admEmail, setAdmEmail] = useState(adminUser.email);
+  const [admNewPwd, setAdmNewPwd] = useState('');
 
   const sortedSubs = useMemo(
     () =>
@@ -173,9 +195,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const openBillingModal = (sub: Submission) => {
     setBillTarget(sub);
-    setKodeBilling(sub.activeBilling?.kodeBilling && sub.billingStatus !== 'Kedaluwarsa' && sub.billingStatus !== 'Minta Billing Ulang'
-      ? sub.activeBilling.kodeBilling
-      : generateSimponiBillingCode());
+    setKodeBilling(
+      sub.activeBilling?.kodeBilling &&
+        sub.billingStatus !== 'Kedaluwarsa' &&
+        sub.billingStatus !== 'Minta Billing Ulang'
+        ? sub.activeBilling.kodeBilling
+        : ''
+    );
     setNominalBilling(sub.activeBilling?.nominalTagihan ?? sub.totalBiaya);
     setMasaAktifHari(7);
     setCatatanBendahara(
@@ -190,6 +216,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const handleSaveBilling = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!billTarget) return;
+    if (!kodeBilling.trim()) {
+      onNotify('Masukkan Nomor / Kode Billing terlebih dahulu.', 'error');
+      return;
+    }
     if (billDocMode === 'upload' && !billFile) {
       onNotify('Pilih berkas PDF/Gambar Billing atau gunakan opsi Buat PDF Tagihan SIMPONI Otomatis.', 'error');
       return;
@@ -207,7 +237,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       } else {
         const pdfDataUrl = generateSimpleOfficialPdfDataUrl(
           'SURAT TAGIHAN BILLING PNBP RESMI (SIMPONI)',
-          'Bendahara Penerimaan - Balai Perakitan dan Pengujian Unggas dan Aneka Ternak',
+          `Bendahara Penerimaan - ${siteConfig.institutionName}`,
           [
             `## TERBITAN BILLING #${nextVersion}`,
             `Kode Billing SIMPONI : ${kodeBilling.trim()}`,
@@ -325,14 +355,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setRejectPayReason('');
     setVerifyKwitansi('');
     onNotify(
-      approve ? 'Pembayaran berhasil dikonfirmasi LUNAS!' : 'Bukti pembayaran ditolak, notifikasi terkirim ke pelanggan.',
+      approve
+        ? 'Pembayaran berhasil dikonfirmasi LUNAS!'
+        : 'Bukti pembayaran ditolak, notifikasi terkirim ke pelanggan.',
       approve ? 'success' : 'info'
     );
   };
 
   const openStageModal = (sub: Submission, presetStage?: TestingStatus) => {
     setStageTarget(sub);
-    const targetSt = presetStage || (sub.statusPengujian === 'Pengajuan Ditinjau' ? 'Sampel Diterima' : sub.statusPengujian);
+    const targetSt =
+      presetStage || (sub.statusPengujian === 'Pengajuan Ditinjau' ? 'Sampel Diterima' : sub.statusPengujian);
     setNextStage(targetSt);
     setCustomNoLp(sub.noLp || generateNextLpNumber(submissions));
     setCustomNoSampel(
@@ -352,7 +385,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
     const nowIso = new Date().toISOString();
     const needsLp = ['Sampel Diterima', 'Preparasi', 'Analisis', 'Validasi', 'Selesai'].includes(nextStage);
-    const assignedLp = needsLp ? (customNoLp.trim() || generateNextLpNumber(submissions)) : stageTarget.noLp;
+    const assignedLp = needsLp ? customNoLp.trim() || generateNextLpNumber(submissions) : stageTarget.noLp;
     const isNewlyReceived = !stageTarget.tglSampelDiterima && needsLp;
     const tglTerima = stageTarget.tglSampelDiterima || (needsLp ? nowIso : undefined);
     const slaIso = stageTarget.estimasiSelesaiSla || (tglTerima ? addWorkingDays(tglTerima, 14) : undefined);
@@ -391,9 +424,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const handleSaveLhu = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lhuTarget) return;
-    if (lhuMode === 'upload' && !lhuFile) {
-      onNotify('Pilih berkas PDF LHU atau pilih opsi Generate PDF LHU Resmi (Demo Cepat).', 'error');
+    if (!lhuTarget || !lhuFile) {
+      onNotify('Silakan pilih berkas PDF Laporan Hasil Uji (LHU) terlebih dahulu.', 'error');
       return;
     }
 
@@ -401,37 +433,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     try {
       const nowIso = new Date().toISOString();
       const finalLp = lhuTarget.noLp || generateNextLpNumber(submissions);
-      let meta: StoredFileMeta;
-
-      if (lhuMode === 'upload' && lhuFile) {
-        meta = await saveUploadedFile(lhuFile, adminUser.namaLengkap);
-      } else {
-        const pdfUrl = generateSimpleOfficialPdfDataUrl(
-          'LAPORAN HASIL UJI (LHU) - TERAKREDITASI LP-347-IDN',
-          'Laboratorium Pelayanan Kimia - Balai Perakitan dan Pengujian Unggas dan Aneka Ternak',
-          [
-            '## IDENTITAS LAPORAN HASIL UJI (ISO/IEC 17025:2017)',
-            `Nomor Penerimaan LP  : ${finalLp} (${lhuTarget.kodeOrder})`,
-            `Tanggal Terbit LHU   : ${new Date(nowIso).toLocaleDateString('id-ID')}`,
-            `Nama Pelanggan       : ${lhuTarget.namaPemohon}`,
-            `Instansi             : ${lhuTarget.namaInstansi}`,
-            `Contoh Uji           : ${lhuTarget.jenisContoh} - ${lhuTarget.deskripsiContoh} (${lhuTarget.jumlahSampel} Sampel)`,
-            '',
-            '## PARAMETER YANG DIANALISIS & DIVALIDASI',
-            ...lhuTarget.parameterLabels.map((lbl, idx) => `${idx + 1}. ${lbl} — Memenuhi Keberterimaan Mutu`),
-            '',
-            `Catatan Pengesahan   : ${lhuNote || '-'}`,
-            'Disahkan oleh Manajer Teknis: Devi Alfionita, S.Si',
-          ]
-        );
-        meta = await saveDataUrlFile(
-          pdfUrl,
-          `LHU_${finalLp.replace(/\//g, '_')}.pdf`,
-          'application/pdf',
-          4520,
-          adminUser.namaLengkap
-        );
-      }
+      const meta = await saveUploadedFile(lhuFile, adminUser.namaLengkap);
 
       const updated: Submission = {
         ...lhuTarget,
@@ -472,7 +474,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       ...replyComp,
       statusPenanganan: replyStatus,
       tanggapanAdmin: replyText.trim(),
-      tindakLanjutOleh: `${adminUser.namaLengkap} / Manajer Teknis`,
+      tindakLanjutOleh: `${adminUser.namaLengkap} / ${siteConfig.manajerTeknis}`,
       resolvedAt: replyStatus === 'Selesai' ? new Date().toISOString() : undefined,
     };
     onUpdateComplaint(updated);
@@ -522,10 +524,27 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Rekapitulasi_KRYPTON_BRMP_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Rekapitulasi_${siteConfig.appName}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     onNotify('Berkas CSV Rekapitulasi (Excel-ready) berhasil diunduh!', 'success');
+  };
+
+  const handleSaveAdminCredentials = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (admNewPwd.trim() && admNewPwd.trim().length < 6) {
+      onNotify('Password baru minimal 6 karakter.', 'error');
+      return;
+    }
+    onUpdateAdminAccount({
+      ...adminUser,
+      namaLengkap: admNama.trim(),
+      username: admUsername.trim(),
+      email: admEmail.trim(),
+      password: admNewPwd.trim() ? admNewPwd.trim() : adminUser.password,
+    });
+    setAdmNewPwd('');
+    onNotify('Profil dan kredensial Administrator berhasil diperbarui!', 'success');
   };
 
   const filteredSubs = useMemo(() => {
@@ -541,10 +560,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     });
   }, [sortedSubs, stageFilter, billingFilter, search]);
 
-  const customerUsers = useMemo(
-    () => users.filter((u) => u.role === 'pelanggan'),
-    [users]
-  );
+  const customerUsers = useMemo(() => users.filter((u) => u.role === 'pelanggan'), [users]);
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col lg:flex-row">
@@ -554,12 +570,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div className="p-5 border-b border-teal-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img
-                src="./assets/img/logo.png"
-                alt="BRMP"
+                src={assets.logo}
+                alt="Logo"
                 className="h-10 w-10 rounded-xl bg-white p-1 object-contain"
               />
               <div>
-                <div className="font-extrabold text-base tracking-wide">KRYPTON</div>
+                <div className="font-extrabold text-base tracking-wide">{siteConfig.appName}</div>
                 <div className="text-[11px] text-emerald-300 font-semibold">
                   Admin & Bendahara Lab
                 </div>
@@ -579,7 +595,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               ['pengajuan', 'Kelola Pengajuan & LP', FlaskConical, kpis.perluTinjau],
               ['lhu', 'Laporan Hasil Uji (LHU)', FileCheck2, 0],
               ['pengaduan_ikm', 'Pengaduan F 7.9 & IKM', MessageSquareWarning, openComplaintsCount],
-              ['pelanggan', 'Data Pelanggan & Sistem', Users, 0],
+              ['cpanel_assets', 'Manajer Aset & Website', FolderOpen, 0],
+              ['pelanggan', 'Pelanggan & Akun Admin', Users, 0],
             ].map(([id, label, IconComp, badgeCount]) => {
               const Icon = IconComp as React.ElementType;
               const active = nav === id;
@@ -621,19 +638,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="font-bold text-white truncate">{adminUser.namaLengkap}</div>
             <div className="text-[11px] text-teal-300 flex items-center gap-1.5 mt-0.5">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              {isCloudSyncConfigured() ? 'Cloud Supabase Aktif' : 'Real-Time Local Sync Aktif'}
+              {isCloudSyncConfigured() ? 'Cloud Supabase Aktif' : 'Penyimpanan Lokal Aktif'}
             </div>
           </div>
-
-          {onSwitchToCustomerDemo && (
-            <button
-              type="button"
-              onClick={onSwitchToCustomerDemo}
-              className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2 font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer"
-            >
-              <UserCheck className="h-3.5 w-3.5" /> Uji Tampilan Pelanggan
-            </button>
-          )}
 
           <div className="flex gap-2">
             <button
@@ -656,7 +663,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 p-4 sm:p-7 overflow-y-auto space-y-6">
-        {/* Top Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
@@ -665,10 +671,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {nav === 'pengajuan' && 'Kelola Permohonan, Nomor LP & Tahapan Pengujian'}
               {nav === 'lhu' && 'Penerbitan Laporan Hasil Uji (LHU PDF Resmi)'}
               {nav === 'pengaduan_ikm' && 'Penanganan Pengaduan F 7.9 & Analitik Survei IKM'}
-              {nav === 'pelanggan' && 'Direktori Pelanggan & Pemeliharaan Sistem'}
+              {nav === 'cpanel_assets' && 'Manajer File Aset, Gambar Header & Dokumen (cPanel Web)'}
+              {nav === 'pelanggan' && 'Direktori Pelanggan & Keamanan Akun Administrator'}
             </h1>
             <p className="text-xs text-slate-500">
-              Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas) • ISO/IEC 17025:2017
+              {siteConfig.institutionName} • ISO/IEC 17025:2017 ({siteConfig.accreditationNumber})
             </p>
           </div>
 
@@ -697,6 +704,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           </div>
         </div>
 
+        {/* VIEW: CPANEL ASSET & WEBSITE MANAGER */}
+        {nav === 'cpanel_assets' && (
+          <AssetManagerPanel
+            siteConfig={siteConfig}
+            resolvedAssets={assets}
+            adminName={adminUser.namaLengkap}
+            onUpdateSiteConfig={onUpdateSiteConfig}
+            onPreviewFile={onPreviewFile}
+            onPreviewUrl={onPreviewUrl}
+            onExportBackup={onExportBackup}
+            onImportBackup={onImportBackup}
+            onNotify={onNotify}
+          />
+        )}
+
         {/* VIEW 1: DASHBOARD & ACTION QUEUES */}
         {nav === 'dashboard' && (
           <>
@@ -707,7 +729,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 ['Perlu Upload Billing', kpis.antreanBilling, 'text-blue-700'],
                 ['Verifikasi Bayar', kpis.antreanVerifikasiBayar, 'text-purple-700'],
                 ['PNBP Terverifikasi', formatRupiah(kpis.pnbpLunas), 'text-emerald-700'],
-                ['Indeks IKM', kpis.surveyCount ? `${kpis.avgIkm.toFixed(1)} / 100` : '96.5 (Target)', 'text-teal-700'],
+                ['Indeks IKM', kpis.surveyCount ? `${kpis.avgIkm.toFixed(1)} / 100` : '-', 'text-teal-700'],
               ].map(([lbl, val, cls]) => (
                 <div key={lbl as string} className="rounded-2xl bg-white p-4 border border-slate-200 shadow-2xs">
                   <div className="text-[11px] font-semibold text-slate-500">{lbl as string}</div>
@@ -716,9 +738,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               ))}
             </div>
 
-            {/* 3 Priority Action Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* Queue 1: Sample Receipt & LP */}
+              {/* Queue 1 */}
               <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
@@ -729,7 +750,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </span>
                 </div>
                 {sortedSubs.filter((s) => s.statusPengujian === 'Pengajuan Ditinjau').length === 0 ? (
-                  <p className="text-xs text-slate-400 py-4">Semua permohonan baru telah ditinjau.</p>
+                  <p className="text-xs text-slate-400 py-4">Belum ada permohonan baru yang menunggu tinjauan.</p>
                 ) : (
                   sortedSubs
                     .filter((s) => s.statusPengujian === 'Pengajuan Ditinjau')
@@ -764,7 +785,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 )}
               </div>
 
-              {/* Queue 2: Issue / Upload Billing */}
+              {/* Queue 2 */}
               <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-blue-800">
@@ -816,7 +837,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 )}
               </div>
 
-              {/* Queue 3: Payment Verification */}
+              {/* Queue 3 */}
               <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-purple-800">
@@ -865,7 +886,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <h3 className="text-sm font-extrabold text-slate-900">
                 {nav === 'billing'
                   ? 'Daftar Tagihan Billing SIMPONI & Status Pembayaran Pelanggan'
-                  : 'Daftar Seluruh Permohonan Pengujian Laboratorium'}
+                  : 'Daftar Permohonan Pengujian Laboratorium'}
               </h3>
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -914,145 +935,151 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px]">
-                    <th className="py-3 px-3">Order / No. LP</th>
-                    <th className="py-3 px-3">Pemohon & Instansi</th>
-                    <th className="py-3 px-3">Contoh & Parameter</th>
-                    <th className="py-3 px-3">Billing & Pembayaran</th>
-                    <th className="py-3 px-3">Tahapan Uji</th>
-                    <th className="py-3 px-3 text-right">Aksi Pengelola</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {filteredSubs.map((s) => {
-                    const tBadge = getTestingBadgeMeta(s.statusPengujian);
-                    const bBadge = getBillingBadgeMeta(s.billingStatus);
-                    return (
-                      <tr key={s.id} className="hover:bg-slate-50/80">
-                        <td className="py-3 px-3 align-top whitespace-nowrap">
-                          <div className="font-mono font-extrabold text-teal-800">
-                            {s.noLp || 'Belum Ber-LP'}
-                          </div>
-                          <div className="text-[11px] text-slate-500">{s.kodeOrder}</div>
-                          <div className="text-[10px] text-slate-400">
-                            {new Date(s.createdAt).toLocaleDateString('id-ID')}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 align-top">
-                          <div className="font-bold text-slate-900">{s.namaPemohon}</div>
-                          <div className="text-[11px] text-slate-500">{s.namaInstansi}</div>
-                          <div className="text-[10px] text-slate-400">{s.noHp}</div>
-                        </td>
-                        <td className="py-3 px-3 align-top max-w-xs">
-                          <div className="font-semibold text-slate-800">
-                            {s.jenisContoh} ({s.jumlahSampel} Sampel)
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate">{s.deskripsiContoh}</div>
-                          <div className="text-[10px] text-teal-700 font-semibold mt-0.5">
-                            {s.selectedParamCodes.length} parameter uji
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 align-top">
-                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${bBadge.colorClass}`}>
-                            {bBadge.label}
-                          </span>
-                          <div className="font-extrabold text-slate-800 mt-1">
-                            {formatRupiah(s.activeBilling?.nominalTagihan ?? s.totalBiaya)}
-                          </div>
-                          {s.activeBilling && (
-                            <div className="font-mono text-[10.5px] text-slate-500">
-                              Kode: {s.activeBilling.kodeBilling}
+            {filteredSubs.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                Belum ada data permohonan pengujian yang masuk.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px]">
+                      <th className="py-3 px-3">Order / No. LP</th>
+                      <th className="py-3 px-3">Pemohon & Instansi</th>
+                      <th className="py-3 px-3">Contoh & Parameter</th>
+                      <th className="py-3 px-3">Billing & Pembayaran</th>
+                      <th className="py-3 px-3">Tahapan Uji</th>
+                      <th className="py-3 px-3 text-right">Aksi Pengelola</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {filteredSubs.map((s) => {
+                      const tBadge = getTestingBadgeMeta(s.statusPengujian);
+                      const bBadge = getBillingBadgeMeta(s.billingStatus);
+                      return (
+                        <tr key={s.id} className="hover:bg-slate-50/80">
+                          <td className="py-3 px-3 align-top whitespace-nowrap">
+                            <div className="font-mono font-extrabold text-teal-800">
+                              {s.noLp || 'Belum Ber-LP'}
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 align-top">
-                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${tBadge.colorClass}`}>
-                            {tBadge.label}
-                          </span>
-                          {s.fileLhu && (
-                            <div className="text-[10.5px] font-bold text-emerald-700 mt-1">
-                              ✓ LHU PDF Tersedia
+                            <div className="text-[11px] text-slate-500">{s.kodeOrder}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {new Date(s.createdAt).toLocaleDateString('id-ID')}
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 align-top text-right">
-                          <div className="flex flex-wrap justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openBillingModal(s)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 font-bold text-white hover:bg-blue-700 cursor-pointer"
-                              title="Upload / Perbarui Dokumen Billing Bendahara"
-                            >
-                              <Upload className="h-3.5 w-3.5" />
-                              {s.activeBilling ? 'Billing' : 'Upload Billing'}
-                            </button>
-
-                            {s.paymentProof && (
+                          </td>
+                          <td className="py-3 px-3 align-top">
+                            <div className="font-bold text-slate-900">{s.namaPemohon}</div>
+                            <div className="text-[11px] text-slate-500">{s.namaInstansi}</div>
+                            <div className="text-[10px] text-slate-400">{s.noHp}</div>
+                          </td>
+                          <td className="py-3 px-3 align-top max-w-xs">
+                            <div className="font-semibold text-slate-800">
+                              {s.jenisContoh} ({s.jumlahSampel} Sampel)
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{s.deskripsiContoh}</div>
+                            <div className="text-[10px] text-teal-700 font-semibold mt-0.5">
+                              {s.selectedParamCodes.length} parameter uji
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 align-top">
+                            <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${bBadge.colorClass}`}>
+                              {bBadge.label}
+                            </span>
+                            <div className="font-extrabold text-slate-800 mt-1">
+                              {formatRupiah(s.activeBilling?.nominalTagihan ?? s.totalBiaya)}
+                            </div>
+                            {s.activeBilling && (
+                              <div className="font-mono text-[10.5px] text-slate-500">
+                                Kode: {s.activeBilling.kodeBilling}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 align-top">
+                            <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${tBadge.colorClass}`}>
+                              {tBadge.label}
+                            </span>
+                            {s.fileLhu && (
+                              <div className="text-[10.5px] font-bold text-emerald-700 mt-1">
+                                ✓ LHU PDF Tersedia
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 align-top text-right">
+                            <div className="flex flex-wrap justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setVerifyTarget(s)}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-bold cursor-pointer ${
-                                  s.billingStatus === 'Menunggu Verifikasi'
-                                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                                }`}
+                                onClick={() => openBillingModal(s)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 font-bold text-white hover:bg-blue-700 cursor-pointer"
+                                title="Upload / Perbarui Dokumen Billing Bendahara"
                               >
-                                <CreditCard className="h-3.5 w-3.5" /> Cek Bayar
+                                <Upload className="h-3.5 w-3.5" />
+                                {s.activeBilling ? 'Billing' : 'Upload Billing'}
                               </button>
-                            )}
 
-                            <button
-                              type="button"
-                              onClick={() => openStageModal(s)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 font-bold text-white hover:bg-teal-800 cursor-pointer"
-                            >
-                              Tahapan / LP
-                            </button>
+                              {s.paymentProof && (
+                                <button
+                                  type="button"
+                                  onClick={() => setVerifyTarget(s)}
+                                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-bold cursor-pointer ${
+                                    s.billingStatus === 'Menunggu Verifikasi'
+                                      ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  <CreditCard className="h-3.5 w-3.5" /> Cek Bayar
+                                </button>
+                              )}
 
-                            <button
-                              type="button"
-                              onClick={() => onOpenOfficialDoc({ type: 'kontrak_f71', submission: s })}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                              title="Lihat & Cetak Kontrak F 7.1"
-                            >
-                              F 7.1
-                            </button>
-
-                            {s.suratPermohonan && (
                               <button
                                 type="button"
-                                onClick={() => onPreviewFile(s.suratPermohonan!, 'Surat Permohonan')}
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                                title="Lihat Surat Permohonan"
+                                onClick={() => openStageModal(s)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 font-bold text-white hover:bg-teal-800 cursor-pointer"
                               >
-                                <FileText className="h-3.5 w-3.5" />
+                                Tahapan / LP
                               </button>
-                            )}
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (window.confirm(`Hapus permanen data pengajuan ${s.kodeOrder}?`)) {
-                                  onDeleteSubmission(s.id);
-                                  onNotify('Data pengajuan dihapus.', 'info');
-                                }
-                              }}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                              title="Hapus Pengajuan"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              <button
+                                type="button"
+                                onClick={() => onOpenOfficialDoc({ type: 'kontrak_f71', submission: s })}
+                                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                title="Lihat & Cetak Kontrak F 7.1"
+                              >
+                                F 7.1
+                              </button>
+
+                              {s.suratPermohonan && (
+                                <button
+                                  type="button"
+                                  onClick={() => onPreviewFile(s.suratPermohonan!, 'Surat Permohonan')}
+                                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                  title="Lihat Surat Permohonan"
+                                >
+                                  <FileText className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm(`Hapus permanen data pengajuan ${s.kodeOrder}?`)) {
+                                    onDeleteSubmission(s.id);
+                                    onNotify('Data pengajuan dihapus.', 'info');
+                                  }
+                                }}
+                                className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                title="Hapus Pengajuan"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -1068,80 +1095,84 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </p>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px]">
-                    <th className="py-3 px-3">No. LP</th>
-                    <th className="py-3 px-3">Pemohon & Instansi</th>
-                    <th className="py-3 px-3">Contoh Uji</th>
-                    <th className="py-3 px-3">Status Bayar & Survei</th>
-                    <th className="py-3 px-3">Berkas LHU PDF</th>
-                    <th className="py-3 px-3 text-right">Aksi LHU</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {sortedSubs
-                    .filter((s) => !['Pengajuan Ditolak', 'Dibatalkan Pelanggan'].includes(s.statusPengujian))
-                    .map((s) => (
-                      <tr key={s.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-3 font-mono font-extrabold text-teal-800">
-                          {s.noLp || '(Belum Terbit LP)'}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-bold text-slate-900">{s.namaPemohon}</div>
-                          <div className="text-[11px] text-slate-500">{s.namaInstansi}</div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold">{s.jenisContoh}</div>
-                          <div className="text-[11px] text-slate-500">{s.deskripsiContoh}</div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <div>Pembayaran: <strong>{s.billingStatus}</strong></div>
-                          <div className="text-[11px] text-slate-500">
-                            Survei IKM:{' '}
-                            <strong>{s.surveyIkm ? `Sudah (${s.surveyIkm.ikmIndex.toFixed(1)})` : 'Belum'}</strong>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          {s.fileLhu ? (
+            {sortedSubs.filter((s) => !['Pengajuan Ditolak', 'Dibatalkan Pelanggan'].includes(s.statusPengujian)).length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                Belum ada sampel aktif untuk penerbitan LHU.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px]">
+                      <th className="py-3 px-3">No. LP</th>
+                      <th className="py-3 px-3">Pemohon & Instansi</th>
+                      <th className="py-3 px-3">Contoh Uji</th>
+                      <th className="py-3 px-3">Status Bayar & Survei</th>
+                      <th className="py-3 px-3">Berkas LHU PDF</th>
+                      <th className="py-3 px-3 text-right">Aksi LHU</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {sortedSubs
+                      .filter((s) => !['Pengajuan Ditolak', 'Dibatalkan Pelanggan'].includes(s.statusPengujian))
+                      .map((s) => (
+                        <tr key={s.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-3 font-mono font-extrabold text-teal-800">
+                            {s.noLp || '(Belum Terbit LP)'}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-bold text-slate-900">{s.namaPemohon}</div>
+                            <div className="text-[11px] text-slate-500">{s.namaInstansi}</div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-semibold">{s.jenisContoh}</div>
+                            <div className="text-[11px] text-slate-500">{s.deskripsiContoh}</div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div>Pembayaran: <strong>{s.billingStatus}</strong></div>
+                            <div className="text-[11px] text-slate-500">
+                              Survei IKM:{' '}
+                              <strong>{s.surveyIkm ? `Sudah (${s.surveyIkm.ikmIndex.toFixed(1)})` : 'Belum'}</strong>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3">
+                            {s.fileLhu ? (
+                              <button
+                                type="button"
+                                onClick={() => onPreviewFile(s.fileLhu!, `LHU — ${s.noLp}`)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" /> Lihat PDF LHU
+                              </button>
+                            ) : (
+                              <span className="text-slate-400 italic">Belum diunggah</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-right">
                             <button
                               type="button"
-                              onClick={() => onPreviewFile(s.fileLhu!, `LHU — ${s.noLp}`)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                              onClick={() => {
+                                setLhuTarget(s);
+                                setLhuFile(null);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 font-bold text-white hover:bg-teal-800 cursor-pointer"
                             >
-                              <Eye className="h-3.5 w-3.5" /> Lihat PDF LHU
+                              <Upload className="h-3.5 w-3.5" />
+                              {s.fileLhu ? 'Ganti File LHU' : 'Upload LHU PDF'}
                             </button>
-                          ) : (
-                            <span className="text-slate-400 italic">Belum diunggah</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLhuTarget(s);
-                              setLhuMode('upload');
-                              setLhuFile(null);
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 font-bold text-white hover:bg-teal-800 cursor-pointer"
-                          >
-                            <Upload className="h-3.5 w-3.5" />
-                            {s.fileLhu ? 'Perbarui LHU' : 'Upload LHU & Selesaikan'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
         {/* VIEW 5: COMPLAINTS F 7.9 & IKM ANALYTICS */}
         {nav === 'pengaduan_ikm' && (
           <div className="space-y-6">
-            {/* Complaints F 7.9 */}
             <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4">
               <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <MessageSquareWarning className="h-4 w-4 text-rose-600" />
@@ -1216,7 +1247,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               )}
             </div>
 
-            {/* IKM Survey Analytics */}
             <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1231,7 +1261,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
                   <div className="text-[11px] text-emerald-700 font-semibold">Nilai IKM Unit Pelayanan</div>
                   <div className="text-lg font-extrabold text-emerald-900">
-                    {kpis.surveyCount > 0 ? `${kpis.avgIkm.toFixed(2)} (Mutu A • Sangat Baik)` : 'Belum ada responden baru'}
+                    {kpis.surveyCount > 0 ? `${kpis.avgIkm.toFixed(2)} (${kpis.surveyCount} Responden)` : 'Belum ada responden'}
                   </div>
                 </div>
               </div>
@@ -1259,67 +1289,143 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           </div>
         )}
 
-        {/* VIEW 6: CUSTOMERS & MAINTENANCE */}
+        {/* VIEW 6: CUSTOMERS & ADMIN SECURITY */}
         {nav === 'pelanggan' && (
-          <div className="space-y-6">
-            <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Direktori Akun Pelanggan Terdaftar ({customerUsers.length})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Daftar peneliti, akademisi, peternak, dan perusahaan pakan pengguna KRYPTON.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm('Reset seluruh data kembali ke data contoh awal BRMP?')) {
-                      onResetDemoData();
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Reset Data Demo Awal
-                </button>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Customer Directory */}
+            <div className="lg:col-span-7 rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Direktori Akun Pelanggan Terdaftar ({customerUsers.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Akun pelanggan yang mendaftar mandiri melalui halaman registrasi.
+                </p>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px]">
-                      <th className="py-3 px-3">Nama Pelanggan</th>
-                      <th className="py-3 px-3">Username</th>
-                      <th className="py-3 px-3">Instansi & Pekerjaan</th>
-                      <th className="py-3 px-3">Kontak</th>
-                      <th className="py-3 px-3 text-center">Total Pengajuan</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {customerUsers.map((u) => {
-                      const count = submissions.filter((s) => s.pelangganId === u.id).length;
-                      return (
-                        <tr key={u.id} className="hover:bg-slate-50">
-                          <td className="py-3 px-3 font-bold text-slate-900">{u.namaLengkap}</td>
-                          <td className="py-3 px-3 font-mono text-teal-800">@{u.username}</td>
-                          <td className="py-3 px-3">
-                            <div className="font-semibold">{u.instansi}</div>
-                            <div className="text-[11px] text-slate-500">{u.pekerjaan}</div>
-                          </td>
-                          <td className="py-3 px-3">
-                            <div>{u.email}</div>
-                            <div className="text-[11px] text-slate-500">{u.noHp}</div>
-                          </td>
-                          <td className="py-3 px-3 text-center font-extrabold text-teal-800">
-                            {count} Pengajuan
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              {customerUsers.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">
+                  Belum ada akun pelanggan terdaftar. Pelanggan baru dapat mendaftar melalui menu Daftar Pelanggan di halaman utama.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px]">
+                        <th className="py-2.5 px-3">Nama & Username</th>
+                        <th className="py-2.5 px-3">Instansi</th>
+                        <th className="py-2.5 px-3">Kontak</th>
+                        <th className="py-2.5 px-3 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {customerUsers.map((u) => {
+                        const count = submissions.filter((s) => s.pelangganId === u.id).length;
+                        return (
+                          <tr key={u.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-slate-900">{u.namaLengkap}</div>
+                              <div className="font-mono text-[11px] text-teal-700">
+                                @{u.username} • {count} uji
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-semibold">{u.instansi}</div>
+                              <div className="text-[11px] text-slate-500">{u.pekerjaan}</div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div>{u.email}</div>
+                              <div className="text-[11px] text-slate-500">{u.noHp}</div>
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      `Hapus akun pelanggan ${u.namaLengkap} (@${u.username})?`
+                                    )
+                                  ) {
+                                    onDeleteCustomerUser(u.id);
+                                  }
+                                }}
+                                className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                title="Hapus Akun Pelanggan"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Admin Account & Password Settings */}
+            <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs space-y-4 text-xs">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-teal-700" />
+                  Pengaturan Akun & Password Administrator
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  Ubah nama tampilan, username login, atau password akun pengelola laboratorium Anda.
+                </p>
               </div>
+
+              <form onSubmit={handleSaveAdminCredentials} className="space-y-3.5">
+                <div>
+                  <label className="font-bold text-slate-700 mb-1 block">Nama Tampilan Admin / Bendahara</label>
+                  <input
+                    type="text"
+                    required
+                    value={admNama}
+                    onChange={(e) => setAdmNama(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 mb-1 block">Username Login Admin</label>
+                  <input
+                    type="text"
+                    required
+                    value={admUsername}
+                    onChange={(e) => setAdmUsername(e.target.value.replace(/\s+/g, ''))}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 mb-1 block">Email Admin</label>
+                  <input
+                    type="email"
+                    required
+                    value={admEmail}
+                    onChange={(e) => setAdmEmail(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 mb-1 block">
+                    Password Baru Admin (Kosongkan jika tidak diganti)
+                  </label>
+                  <input
+                    type="password"
+                    value={admNewPwd}
+                    onChange={(e) => setAdmNewPwd(e.target.value)}
+                    placeholder="Masukkan password baru minimal 6 karakter"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-teal-700 py-2.5 font-extrabold text-white hover:bg-teal-800 cursor-pointer"
+                >
+                  Simpan Akun Administrator
+                </button>
+              </form>
             </div>
           </div>
         )}
@@ -1358,7 +1464,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     onClick={() => setKodeBilling(generateSimponiBillingCode())}
                     className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
                   >
-                    <Sparkles className="h-3 w-3" /> Generate Kode Baru
+                    <Sparkles className="h-3 w-3" /> Isi Format Otomatis
                   </button>
                 </div>
                 <input
@@ -1366,6 +1472,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   required
                   value={kodeBilling}
                   onChange={(e) => setKodeBilling(e.target.value)}
+                  placeholder="Ketik / tempel 15 digit Kode Billing SIMPONI..."
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm font-extrabold tracking-wider"
                 />
               </div>
@@ -1437,7 +1544,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </div>
                 ) : (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-900">
-                    ✓ Sistem otomatis men-generate berkas PDF resmi <strong>Surat Tagihan Billing PNBP SIMPONI</strong> dengan Kode Billing <strong>{kodeBilling}</strong> untuk langsung diunduh pelanggan.
+                    ✓ Sistem otomatis men-generate berkas PDF resmi <strong>Surat Tagihan Billing PNBP SIMPONI</strong> dengan Kode Billing yang Anda masukkan agar langsung siap diunduh pelanggan.
                   </div>
                 )}
               </div>
@@ -1542,7 +1649,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 type="text"
                 value={verifyKwitansi}
                 onChange={(e) => setVerifyKwitansi(e.target.value)}
-                placeholder="Contoh: KWT-PNBP/BRMP/2026/0005"
+                placeholder="Contoh: KWT-PNBP/BRMP/2026/0001"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2"
               />
             </div>
@@ -1681,7 +1788,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">
-                  Penerbitan Laporan Hasil Uji (LHU PDF)
+                  Unggah Laporan Hasil Uji (LHU PDF Resmi)
                 </h3>
                 <p className="text-[11px] text-slate-500">
                   {lhuTarget.noLp || lhuTarget.kodeOrder} — {lhuTarget.namaPemohon}
@@ -1693,48 +1800,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </div>
 
             <form onSubmit={handleSaveLhu} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setLhuMode('upload')}
-                  className={`rounded-xl border py-2 px-3 font-bold cursor-pointer ${
-                    lhuMode === 'upload'
-                      ? 'border-teal-600 bg-teal-50 text-teal-900'
-                      : 'border-slate-200 bg-white text-slate-600'
-                  }`}
-                >
-                  Unggah File PDF LHU
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLhuMode('demo_pdf')}
-                  className={`rounded-xl border py-2 px-3 font-bold cursor-pointer ${
-                    lhuMode === 'demo_pdf'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                      : 'border-slate-200 bg-white text-slate-600'
-                  }`}
-                >
-                  Generate PDF LHU Otomatis
-                </button>
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+                <label className="font-bold text-slate-700 mb-1.5 block">
+                  Pilih Berkas PDF Laporan Hasil Uji *
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => setLhuFile(e.target.files?.[0] || null)}
+                  className="w-full"
+                />
+                <p className="text-[11px] text-slate-500 mt-1.5">
+                  Format wajib <strong>.PDF</strong> resmi yang telah divalidasi Manajer Teknis (Maks. 20 MB).
+                </p>
               </div>
-
-              {lhuMode === 'upload' ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5">
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    onChange={(e) => setLhuFile(e.target.files?.[0] || null)}
-                    className="w-full"
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Format wajib <strong>.PDF</strong> resmi berstempel/TTD Manajer Teknis (Maks. 20 MB).
-                  </p>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-900">
-                  ✓ Sistem membuat dokumen PDF LHU terakreditasi LP-347-IDN lengkap dengan seluruh parameter pengajuan ini untuk siap diunduh pelanggan setelah mengisi Survei IKM.
-                </div>
-              )}
 
               <div>
                 <label className="font-bold text-slate-700 mb-1 block">Catatan Penerbitan LHU</label>
@@ -1756,10 +1836,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={lhuSaving}
-                  className="rounded-xl bg-emerald-600 px-5 py-2 font-extrabold text-white hover:bg-emerald-700 cursor-pointer"
+                  disabled={!lhuFile || lhuSaving}
+                  className="rounded-xl bg-emerald-600 px-5 py-2 font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                 >
-                  {lhuSaving ? 'Menyimpan...' : 'Terbitkan LHU & Tandai Selesai'}
+                  {lhuSaving ? 'Mengunggah...' : 'Unggah LHU & Tandai Selesai'}
                 </button>
               </div>
             </form>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Printer, X, CheckCircle2, Copy } from 'lucide-react';
-import type { ComplaintF79, Submission } from '../types';
+import type { ComplaintF79, ResolvedAssetUrls, SiteConfig, Submission } from '../types';
 import { F71_GRID_CODES, KONTRAK_F71_GRID, PARAM_BY_CODE, formatRupiah } from '../data/tariffs';
 
 export type OfficialDocMode =
@@ -11,12 +11,16 @@ export type OfficialDocMode =
 
 interface OfficialDocumentsModalProps {
   doc: OfficialDocMode | null;
+  siteConfig: SiteConfig;
+  assets: ResolvedAssetUrls;
   onClose: () => void;
   onCopyText?: (text: string, label: string) => void;
 }
 
 export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
   doc,
+  siteConfig,
+  assets,
   onClose,
   onCopyText,
 }) => {
@@ -38,16 +42,14 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
       <div className="mx-auto max-w-3xl rounded-xl border border-slate-300 bg-white p-6 sm:p-9 text-slate-900 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-teal-700 pb-5 mb-6">
           <div className="flex items-center gap-3.5">
-            <img src="./assets/img/logo.png" alt="Logo BRMP" className="h-14 w-14 object-contain" />
+            <img src={assets.logo} alt="Logo" className="h-14 w-14 object-contain" />
             <div>
               <h2 className="text-lg font-extrabold tracking-tight text-teal-800">
-                KRYPTON — BRMP UNGGAS
+                {siteConfig.appName} — {siteConfig.labName.toUpperCase()}
               </h2>
-              <p className="text-xs font-semibold text-slate-700">
-                Laboratorium Pelayanan Kimia • Balai Perakitan dan Pengujian Unggas dan Aneka Ternak
-              </p>
+              <p className="text-xs font-semibold text-slate-700">{siteConfig.institutionName}</p>
               <p className="text-[11px] text-slate-500">
-                Jl. Raya Veteran III No.1, Ciawi, Bogor 16720 • Terakreditasi KAN ISO/IEC 17025:2017 (LP-347-IDN)
+                {siteConfig.alamatLengkap} • Terakreditasi KAN ISO/IEC 17025:2017 ({siteConfig.accreditationNumber})
               </p>
             </div>
           </div>
@@ -190,7 +192,7 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
             <p className="font-bold text-slate-800 mb-1">Petunjuk Pembayaran Resmi PNBP:</p>
             <p>
-              Pembayaran dilakukan melalui kanal <strong>Penerimaan Negara (MPN G3 / SIMPONI)</strong> pada Mobile Banking / ATM / Teller Bank Persepsi (BNI, Mandiri, BRI, BSI, BCA, Pos Indonesia) menggunakan <strong>Kode Billing</strong> di atas. Dasar Hukum Tarif: <strong>Peraturan Pemerintah Nomor 28 Tahun 2023</strong>.
+              Pembayaran dilakukan melalui kanal <strong>Penerimaan Negara (MPN G3 / SIMPONI)</strong> pada Mobile Banking / ATM / Teller Bank Persepsi menggunakan <strong>Kode Billing</strong> di atas. Dasar Hukum Tarif: <strong>Peraturan Pemerintah Nomor 28 Tahun 2023</strong>.
             </p>
             {bill?.catatanBendahara && (
               <p className="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-900">
@@ -211,16 +213,14 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
 
     return (
       <div className="doc-serif mx-auto max-w-3xl border border-slate-400 bg-white p-6 sm:p-10 text-[12pt] leading-snug text-black shadow-xs">
-        {/* Header Resmi F 7.1 */}
         <div className="flex items-center border border-black">
           <div className="flex w-24 shrink-0 items-center justify-center border-r border-black p-2.5">
-            <img src="./assets/img/logo.png" alt="Logo Kementan BRMP" className="h-16 w-16 object-contain" />
+            <img src={assets.logo} alt="Logo" className="h-16 w-16 object-contain" />
           </div>
           <div className="flex-1 p-2.5 text-center font-bold uppercase leading-tight text-[11.5pt]">
             <div>DOKUMEN FORMAT</div>
-            <div>LABORATORIUM PELAYANAN KIMIA</div>
-            <div>BALAI PERAKITAN DAN PENGUJIAN</div>
-            <div>UNGGAS DAN ANEKA TERNAK</div>
+            <div>{siteConfig.labName.toUpperCase()}</div>
+            <div>{siteConfig.institutionName.toUpperCase()}</div>
           </div>
         </div>
 
@@ -258,8 +258,8 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
 
         <table className="mb-2 w-full text-[11pt]">
           <tbody>
-            <tr><td className="w-44">Nama Instansi Penguji</td><td className="w-4">:</td><td><strong>Laboratorium Pelayanan Kimia BRMP Unggas</strong></td></tr>
-            <tr><td>Alamat</td><td>:</td><td>Jl. Raya Veteran III No. 1 Ciawi - Bogor</td></tr>
+            <tr><td className="w-44">Nama Instansi Penguji</td><td className="w-4">:</td><td><strong>{siteConfig.labName}</strong></td></tr>
+            <tr><td>Alamat</td><td>:</td><td>{siteConfig.alamatLengkap}</td></tr>
           </tbody>
         </table>
         <p className="mb-3 text-center italic text-[10.5pt]">Dalam hal ini disebut juga sebagai Pihak I</p>
@@ -288,7 +288,7 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
         </table>
 
         <p className="mb-2 text-justify text-[10.5pt]">
-          Menyatakan telah melakukan kaji ulang bahwa : personil, alat/instrumentasi, bahan kimia dan metode uji Laboratorium Pelayanan Kimia BRMP Unggas dan Aneka Ternak telah memenuhi persyaratan seperti yang diinginkan dengan:
+          Menyatakan telah melakukan kaji ulang bahwa : personil, alat/instrumentasi, bahan kimia dan metode uji {siteConfig.labName} telah memenuhi persyaratan seperti yang diinginkan dengan:
         </p>
 
         <table className="mb-3 w-full text-[11pt]">
@@ -340,9 +340,9 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
             <div>Yang Melaksanakan Kaji Ulang</div>
             <div className="font-bold">Manajer Teknis,</div>
             <div className="h-20 flex items-center justify-center text-xs italic text-slate-500">
-              (Tersertifikasi Sistem KRYPTON)
+              (Disahkan Sistem {siteConfig.appName})
             </div>
-            <div className="font-bold underline">{sub.kontrakF71.manajerTeknis}</div>
+            <div className="font-bold underline">{sub.kontrakF71.manajerTeknis || siteConfig.manajerTeknis}</div>
           </div>
           <div>
             <div className="font-bold">Pemohon Uji</div>
@@ -375,9 +375,9 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
       </div>
       <p className="mb-4 text-[11pt]">
         Kepada Yth.<br />
-        <strong>Kepala Balai Perakitan dan Pengujian Unggas dan Aneka Ternak</strong><br />
-        c.q. Kepala Laboratorium Pelayanan Kimia<br />
-        di Bogor
+        <strong>Kepala {siteConfig.institutionName}</strong><br />
+        c.q. Kepala {siteConfig.labName}<br />
+        di Tempat
       </p>
       <p className="mb-2 text-[11pt]">Dengan hormat, saya yang bertanda tangan di bawah ini:</p>
       <table className="mb-4 w-full text-[11pt]">
@@ -390,7 +390,7 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
         </tbody>
       </table>
       <p className="mb-3 text-[11pt]">
-        Bermaksud mengajukan pengujian contoh di Laboratorium Pelayanan Kimia BRMP Unggas dengan rincian sebagai berikut:
+        Bermaksud mengajukan pengujian contoh di {siteConfig.labName} dengan rincian sebagai berikut:
       </p>
       <table className="mb-4 w-full border border-black border-collapse text-[10.5pt]">
         <thead className="bg-slate-100">
@@ -444,9 +444,9 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
   const renderKomplainF79 = (c: ComplaintF79) => (
     <div className="doc-serif mx-auto max-w-3xl border border-slate-400 bg-white p-6 sm:p-10 text-[11.5pt] leading-snug text-black shadow-xs">
       <div className="flex border border-black bg-slate-200/70 mb-4">
-        <div className="flex-1 border-r border-black p-3 text-center font-bold text-[11pt]">
-          DOKUMEN FORMAT LABORATORIUM PELAYANAN KIMIA<br />
-          BALAI PERAKITAN DAN PENGUJIAN UNGGAS DAN ANEKA TERNAK
+        <div className="flex-1 border-r border-black p-3 text-center font-bold uppercase text-[11pt]">
+          DOKUMEN FORMAT {siteConfig.labName.toUpperCase()}<br />
+          {siteConfig.institutionName.toUpperCase()}
         </div>
         <div className="w-60 p-2.5 text-[9.5pt]">
           <div><strong>Nomor Bagian</strong> : F 7.9</div>
@@ -461,8 +461,7 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
       <p className="mb-3 text-[11pt]">
         Kepada Yth.<br />
         <strong>Manajer Puncak</strong> c/q Manajer Teknis<br />
-        Laboratorium BRMP Unggas dan Aneka Ternak<br />
-        Bogor
+        {siteConfig.institutionName}
       </p>
 
       <table className="mb-3 w-full text-[11pt]">
@@ -474,7 +473,7 @@ export const OfficialDocumentsModal: React.FC<OfficialDocumentsModalProps> = ({
       </table>
 
       <p className="mb-2 text-justify text-[10.5pt]">
-        Setelah kami membaca dan memeriksa hasil pengujian yang dilakukan oleh Laboratorium Balai Perakitan dan Pengujian Unggas dan Aneka Ternak, kami menyampaikan pengaduan ketidaksesuaian pada rincian berikut:
+        Setelah kami membaca dan memeriksa hasil pengujian yang dilakukan oleh {siteConfig.labName}, kami menyampaikan pengaduan ketidaksesuaian pada rincian berikut:
       </p>
 
       <p className="font-bold mt-2 mb-1">Bidang Manajemen</p>

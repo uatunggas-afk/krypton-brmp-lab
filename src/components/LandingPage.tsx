@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Download,
   Eye,
   FileCheck2,
+  FileText,
   FlaskConical,
   Landmark,
   LogIn,
@@ -21,7 +23,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import type { Submission, UserAccount } from '../types';
+import type { ResolvedAssetUrls, SiteConfig, StoredFileMeta, Submission, UserAccount } from '../types';
 import {
   PARAMETER_PRESETS,
   TEST_PARAMETERS,
@@ -35,6 +37,9 @@ import { TESTING_STAGES_ORDER, getBillingBadgeMeta, getTestingBadgeMeta } from '
 interface LandingPageProps {
   submissions: Submission[];
   currentUser: UserAccount | null;
+  siteConfig: SiteConfig;
+  assets: ResolvedAssetUrls;
+  onPreviewFile: (file: StoredFileMeta, title?: string) => void;
   onNavigateAuth: (mode: 'login' | 'register') => void;
   onOpenDashboard: () => void;
   onStartSubmissionWithParams: (codes: string[], sampleCount: number) => void;
@@ -43,6 +48,9 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({
   submissions,
   currentUser,
+  siteConfig,
+  assets,
+  onPreviewFile,
   onNavigateAuth,
   onOpenDashboard,
   onStartSubmissionWithParams,
@@ -51,14 +59,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [trackQuery, setTrackQuery] = useState('');
   const [trackedSub, setTrackedSub] = useState<Submission | null | 'not_found'>(null);
 
-  // Public Tariff Simulator
-  const [simCodes, setSimCodes] = useState<string[]>(['Air', 'PK', 'LK', 'SK', 'Abu', 'Ca', 'P']);
-  const [simQty, setSimQty] = useState(2);
+  // Public Tariff Simulator: starts completely UNCHECKED so the user chooses their own parameters!
+  const [simCodes, setSimCodes] = useState<string[]>([]);
+  const [simQty, setSimQty] = useState(1);
   const [simHint, setSimHint] = useState<string | null>(null);
   const [paramFilter, setParamFilter] = useState<'all' | 'akreditasi' | 'non'>('all');
 
   // Lightbox Modals
   const [zoomImage, setZoomImage] = useState<{ src: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (siteConfig.showAnnouncementPopup) {
+      const seen = sessionStorage.getItem('krypton_popup_seen');
+      if (!seen) {
+        sessionStorage.setItem('krypton_popup_seen', '1');
+        setZoomImage({
+          src: assets.posterPengumuman,
+          title: `Pengumuman & Informasi Pelayanan — ${siteConfig.institutionName}`,
+        });
+      }
+    }
+  }, [siteConfig.showAnnouncementPopup, assets.posterPengumuman, siteConfig.institutionName]);
 
   const handleTrackSearch = (qOverride?: string) => {
     const q = (qOverride ?? trackQuery).trim().toLowerCase();
@@ -86,6 +107,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return true;
   });
 
+  const publishedExtraDocs = (siteConfig.extraDocuments || []).filter((d) => d.published);
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       {/* Top Navbar */}
@@ -93,16 +116,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-3">
           <a href="#beranda" className="flex items-center gap-3">
             <img
-              src="./assets/img/logo.png"
-              alt="Logo BRMP"
+              src={assets.logo}
+              alt="Logo"
               className="h-11 w-11 rounded-xl bg-white/95 p-1 object-contain shadow-xs"
             />
             <div>
               <span className="block text-lg font-extrabold tracking-wide leading-none">
-                KRYPTON
+                {siteConfig.appName}
               </span>
               <span className="block text-[11px] text-teal-100 font-medium">
-                Laboratorium Pelayanan Kimia • BRMP Unggas
+                {siteConfig.labName}
               </span>
             </div>
           </a>
@@ -110,23 +133,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
             <a href="#lacak" className="hover:text-teal-200 transition">Lacak Status</a>
             <a href="#simulasi-tarif" className="hover:text-teal-200 transition">Simulasi Tarif</a>
+            <a href="#dokumen-resmi" className="hover:text-teal-200 transition">Dokumen</a>
             <a href="#tentang" className="hover:text-teal-200 transition">Akreditasi & Profil</a>
             <a
-              href="./assets/panduan/buku-panduan.pdf"
+              href={assets.bukuPanduanPdf}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => {
+                if (siteConfig.customAssets?.bukuPanduanPdf) {
+                  e.preventDefault();
+                  onPreviewFile(siteConfig.customAssets.bukuPanduanPdf, 'Buku Panduan Pelanggan');
+                }
+              }}
               className="inline-flex items-center gap-1.5 hover:text-teal-200 transition"
             >
               <BookOpen className="h-4 w-4" /> Buku Panduan
             </a>
-            <a
-              href="https://canva.link/e2qbg7dtu7wzfw6"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-teal-200 transition"
-            >
-              <PlayCircle className="h-4 w-4" /> Video
-            </a>
+            {siteConfig.videoPanduanUrl && (
+              <a
+                href={siteConfig.videoPanduanUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-teal-200 transition"
+              >
+                <PlayCircle className="h-4 w-4" /> Video
+              </a>
+            )}
           </nav>
 
           <div className="hidden lg:flex items-center gap-2.5">
@@ -172,8 +204,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:hidden border-t border-teal-700 bg-teal-900 px-4 py-4 space-y-3 text-sm">
             <a href="#lacak" onClick={() => setMobileMenuOpen(false)} className="block py-1">Lacak Status Uji</a>
             <a href="#simulasi-tarif" onClick={() => setMobileMenuOpen(false)} className="block py-1">Simulasi Tarif PP 28/2023</a>
+            <a href="#dokumen-resmi" onClick={() => setMobileMenuOpen(false)} className="block py-1">Unduh Dokumen & Template</a>
             <a href="#tentang" onClick={() => setMobileMenuOpen(false)} className="block py-1">Profil & Akreditasi</a>
-            <a href="./assets/panduan/buku-panduan.pdf" target="_blank" rel="noopener noreferrer" className="block py-1">Buku Panduan PDF</a>
             <div className="pt-2 flex gap-2">
               {currentUser ? (
                 <button
@@ -210,8 +242,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section id="beranda" className="relative overflow-hidden bg-slate-900 text-white">
         <div className="absolute inset-0 overflow-hidden">
           <img
-            src="./assets/img/bg-lab.jpg"
-            alt="Laboratorium BRMP"
+            src={assets.heroBg}
+            alt="Header Laboratorium"
             className="h-full w-full object-cover opacity-35 animate-hero-zoom"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-teal-950/90 via-slate-900/80 to-teal-900/75" />
@@ -221,16 +253,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:col-span-7 space-y-5">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-200">
               <Award className="h-4 w-4 text-emerald-300" />
-              Terakreditasi KAN ISO/IEC 17025:2017 • LP-347-IDN
+              Terakreditasi KAN ISO/IEC 17025:2017 • {siteConfig.accreditationNumber}
             </div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-              KRYPTON
+              {siteConfig.appName}
             </h1>
             <h2 className="text-lg sm:text-xl font-semibold text-teal-100 leading-snug">
-              Konektivitas Registrasi, Informasi & Pelaporan Laboratorium Terpadu Online
+              {siteConfig.appSubtitle}
             </h2>
             <p className="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
-              Layanan digital pengujian <strong>Pakan Ternak, Bahan Pakan Ternak, dan Cairan Rumen</strong> pada Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas). Pengajuan sampel, tanda tangan kontrak F 7.1, penerbitan & unggah Billing PNBP SIMPONI, hingga unduh LHU PDF resmi dalam satu alur transparan.
+              {siteConfig.heroDescription}
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -243,11 +275,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {currentUser ? 'Masuk ke Portal Pengujian' : 'Ajukan Pengujian Sekarang'}
               </button>
               <a
-                href="#lacak"
+                href="#simulasi-tarif"
                 className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-xs hover:bg-white/20 transition"
               >
-                <Search className="h-4 w-4" />
-                Lacak No. LP / Order
+                <Calculator className="h-4 w-4" />
+                Hitung Simulasi Biaya
               </a>
             </div>
 
@@ -270,28 +302,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="rounded-3xl border border-white/20 bg-white/10 p-5 backdrop-blur-md shadow-2xl">
               <div className="overflow-hidden rounded-2xl aspect-[4/3] mb-4 border border-white/15">
                 <img
-                  src="./assets/img/laboran.jpeg"
-                  alt="Analis Laboratorium Pelayanan Kimia BRMP"
+                  src={assets.heroCardImg}
+                  alt={siteConfig.labName}
                   className="h-full w-full object-cover"
                 />
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-bold text-white text-base">Laboratorium Pelayanan Kimia</h3>
+                  <h3 className="font-bold text-white text-base">{siteConfig.labName}</h3>
                   <p className="text-xs text-teal-200">Cepat • Akurat • Transparan • Terintegrasi</p>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
                     setZoomImage({
-                      src: './assets/img/popup2.jpeg',
-                      title: 'Indeks Kepuasan Masyarakat (IKM) BRMP Unggas',
+                      src: assets.posterPengumuman,
+                      title: `Informasi & Indeks Kepuasan Masyarakat — ${siteConfig.institutionName}`,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25 transition cursor-pointer shrink-0"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  Info IKM
+                  Info Layanan
                 </button>
               </div>
             </div>
@@ -299,12 +331,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Alur Layanan 6 Tahap yang Disempurnakan */}
+      {/* Alur Layanan 6 Tahap */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 -mt-8 relative z-10">
         <div className="rounded-2xl bg-white p-6 shadow-xl border border-slate-200/80">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-teal-800">
-              Alur Terpadu Pengujian & Billing PNBP KRYPTON
+              Alur Terpadu Pengujian & Billing PNBP {siteConfig.appName}
             </h3>
             <span className="text-xs text-slate-500">
               Terintegrasi penuh dari permohonan hingga LHU PDF resmi
@@ -312,7 +344,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             {[
-              ['01', 'Registrasi & Kontrak', 'Isi parameter, Surat Permohonan & tanda tangan digital Kontrak F 7.1'],
+              ['01', 'Registrasi & Kontrak', 'Pilih parameter, unggah/buat Surat Permohonan & tanda tangan Kontrak F 7.1'],
               ['02', 'Kirim & Terima Sampel', 'Sampel fisik diterima loket, Nomor LP resmi otomatis diterbitkan'],
               ['03', 'Billing Bendahara', 'Admin unggah Kode & Dokumen Billing SIMPONI (masa aktif 7 hari)'],
               ['04', 'Bayar & Upload Bukti', 'Bayar via M-Banking/ATM MPN & unggah bukti untuk verifikasi Lunas'],
@@ -345,7 +377,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Lacak Status Sampel & Billing Pengujian
             </h2>
             <p className="text-xs sm:text-sm text-teal-100 mb-6">
-              Masukkan <strong>Nomor Penerimaan (No. LP)</strong> atau <strong>Nomor Order Registrasi</strong> untuk memantau tahapan pengujian sampel secara langsung.
+              Masukkan <strong>Nomor Penerimaan (No. LP)</strong> atau <strong>Nomor Order Registrasi</strong> Anda untuk memantau tahapan pengujian sampel secara langsung.
             </p>
 
             <form
@@ -361,7 +393,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   type="text"
                   value={trackQuery}
                   onChange={(e) => setTrackQuery(e.target.value)}
-                  placeholder="Contoh: LP001/XII/2026 atau REG-2026-0002"
+                  placeholder="Masukkan Nomor LP (misal: LP001/XII/2026) atau Nomor Order"
                   className="w-full rounded-xl bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-emerald-400"
                 />
               </div>
@@ -372,28 +404,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Cek Status Sekarang
               </button>
             </form>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-teal-200">
-              <span>Contoh klik cepat:</span>
-              {['LP001/XII/2026', 'LP002/XII/2026', 'REG-2026-0003'].map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => {
-                    setTrackQuery(sample);
-                    handleTrackSearch(sample);
-                  }}
-                  className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-mono hover:bg-white/20 cursor-pointer"
-                >
-                  {sample}
-                </button>
-              ))}
-            </div>
           </div>
 
           {trackedSub === 'not_found' && (
             <div className="mt-6 rounded-2xl bg-rose-500/20 border border-rose-300/40 p-4 text-xs sm:text-sm text-rose-100">
-              Nomor LP atau Nomor Order tidak ditemukan. Pastikan format penulisan benar (misal: <strong>LP001/XII/2026</strong>).
+              Nomor LP atau Nomor Order tidak ditemukan. Pastikan nomor yang Anda masukkan sesuai dengan bukti pengajuan Anda.
             </div>
           )}
 
@@ -434,7 +449,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
 
-              {/* 6-Stage Progress Stepper */}
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 mb-4">
                 {TESTING_STAGES_ORDER.map((stage, idx) => {
                   const currentIdx = TESTING_STAGES_ORDER.indexOf(trackedSub.statusPengujian);
@@ -483,7 +497,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Public Tariff Simulator Section */}
+      {/* Public Tariff Simulator Section (Starts with ZERO checked!) */}
       <section id="simulasi-tarif" className="mx-auto max-w-7xl w-full px-4 sm:px-6 py-12">
         <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
@@ -494,7 +508,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Katalog Parameter & Kalkulator Biaya Uji
             </h2>
             <p className="text-sm text-slate-600 mt-1">
-              Simulasikan kombinasi parameter uji beserta aturan prasyarat kimianya, lalu lanjutkan langsung ke pengajuan online.
+              Silakan centang parameter pengujian yang Anda butuhkan untuk menghitung estimasi biaya secara otomatis.
             </p>
           </div>
           <div className="flex gap-1.5 rounded-xl bg-slate-200/75 p-1 text-xs font-semibold self-start">
@@ -517,22 +531,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
 
-        {/* Quick Presets */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-          {PARAMETER_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => {
-                setSimCodes(preset.codes);
-                setSimHint(`Paket "${preset.label}" diterapkan.`);
-              }}
-              className="rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-teal-600 hover:shadow-md transition cursor-pointer"
-            >
-              <div className="text-xs font-bold text-teal-800 mb-1">{preset.label}</div>
-              <p className="text-[11px] text-slate-500 line-clamp-2">{preset.description}</p>
-            </button>
-          ))}
+        {/* Optional Quick Presets */}
+        <div className="mb-5">
+          <div className="text-xs font-semibold text-slate-500 mb-2">
+            Pilihan Paket Cepat (Opsional — klik jika ingin memilih paket sekaligus):
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {PARAMETER_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setSimCodes(preset.codes);
+                  setSimHint(`Paket "${preset.label}" dipilih.`);
+                }}
+                className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left hover:border-teal-600 hover:shadow-md transition cursor-pointer"
+              >
+                <div className="text-xs font-bold text-teal-800 mb-1">{preset.label}</div>
+                <p className="text-[11px] text-slate-500 line-clamp-2">{preset.description}</p>
+              </button>
+            ))}
+          </div>
         </div>
 
         {simHint && (
@@ -602,7 +621,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:col-span-4 lg:sticky lg:top-24 rounded-2xl border border-teal-200 bg-white p-6 shadow-lg">
             <div className="flex items-center gap-2 text-teal-800 font-extrabold text-base mb-4">
               <Calculator className="h-5 w-5" />
-              Ringkasan Estimasi Biaya
+              Ringkasan Simulasi Biaya
             </div>
 
             <div className="mb-4">
@@ -650,6 +669,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
+            {simCodes.length === 0 && (
+              <p className="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-500">
+                Belum ada parameter yang dicentang. Silakan pilih parameter di sebelah kiri untuk melihat rincian biaya.
+              </p>
+            )}
+
             <div className="mt-5 space-y-2">
               <button
                 type="button"
@@ -659,54 +684,172 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 Lanjut Ajukan dengan Parameter Ini
               </button>
-              <button
-                type="button"
-                onClick={() => setSimCodes([])}
-                className="w-full rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Reset Pilihan
-              </button>
+              {simCodes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSimCodes([]);
+                    setSimHint(null);
+                  }}
+                  className="w-full rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Kosongkan Pilihan
+                </button>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* About, Accreditation, History, Vision-Mission & Org Structure */}
+      {/* Pusat Unduhan Dokumen & Formulir Resmi */}
+      <section id="dokumen-resmi" className="mx-auto max-w-7xl w-full px-4 sm:px-6 pb-12">
+        <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-teal-700">
+              Pusat Dokumen Pelayanan
+            </span>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
+              Unduh Panduan, Template & Dokumen Resmi
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+            {/* Core Doc 1: Buku Panduan */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <span className="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                  Panduan Resmi
+                </span>
+                <h4 className="font-extrabold text-slate-900 text-sm mt-2">
+                  Buku Panduan Penggunaan {siteConfig.appName}
+                </h4>
+                <p className="text-slate-500 mt-1">
+                  Petunjuk lengkap pendaftaran akun, pengajuan sampel, pembayaran billing SIMPONI, dan unduh LHU.
+                </p>
+              </div>
+              {siteConfig.customAssets?.bukuPanduanPdf ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPreviewFile(siteConfig.customAssets!.bukuPanduanPdf!, 'Buku Panduan Pelanggan')
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 py-2 font-bold text-white hover:bg-teal-800 cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5" /> Buka / Unduh Panduan
+                </button>
+              ) : (
+                <a
+                  href={assets.bukuPanduanPdf}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 py-2 font-bold text-white hover:bg-teal-800"
+                >
+                  <Download className="h-3.5 w-3.5" /> Buka / Unduh Panduan (.PDF)
+                </a>
+              )}
+            </div>
+
+            {/* Core Doc 2: Template Surat Permohonan */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                  Formulir / Template
+                </span>
+                <h4 className="font-extrabold text-slate-900 text-sm mt-2">
+                  Template Surat Permohonan Pengujian
+                </h4>
+                <p className="text-slate-500 mt-1">
+                  Contoh format surat pengantar permohonan pengujian sampel laboratorium bagi instansi/peneliti.
+                </p>
+              </div>
+              {siteConfig.customAssets?.templateSuratPdf ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPreviewFile(
+                      siteConfig.customAssets!.templateSuratPdf!,
+                      'Template Surat Permohonan'
+                    )
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white py-2 font-bold text-teal-800 hover:bg-teal-50 cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5" /> Buka / Unduh Template
+                </button>
+              ) : (
+                <a
+                  href={assets.templateSuratPdf}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-white py-2 font-bold text-teal-800 hover:bg-teal-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> Unduh Template (.PDF)
+                </a>
+              )}
+            </div>
+
+            {/* Extra Dynamic Documents uploaded via Admin cPanel Manager */}
+            {publishedExtraDocs.map((doc) => (
+              <div
+                key={doc.id}
+                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    {doc.category}
+                  </span>
+                  <h4 className="font-extrabold text-slate-900 text-sm mt-2">{doc.title}</h4>
+                  <p className="text-slate-500 mt-1">
+                    {doc.description || `${doc.file.name} (${(doc.file.size / 1024).toFixed(1)} KB)`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onPreviewFile(doc.file, doc.title)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white py-2 font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 text-teal-700" /> Lihat & Unduh Dokumen
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* About, Accreditation & Org Structure */}
       <section id="tentang" className="bg-white border-t border-slate-200 py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-16">
-          {/* Accreditation Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 grid grid-cols-2 gap-4">
               <div
                 onClick={() =>
                   setZoomImage({
-                    src: './assets/img/sertifikat-akreditasi.png',
-                    title: 'Sertifikat Akreditasi KAN ISO/IEC 17025:2017 (LP-347-IDN)',
+                    src: assets.sertifikatAkreditasi,
+                    title: `Sertifikat Akreditasi KAN ISO/IEC 17025:2017 (${siteConfig.accreditationNumber})`,
                   })
                 }
                 className="group cursor-zoom-in overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2 shadow-sm hover:shadow-md transition"
               >
                 <img
-                  src="./assets/img/sertifikat-akreditasi.png"
-                  alt="Sertifikat Akreditasi LP-347-IDN"
+                  src={assets.sertifikatAkreditasi}
+                  alt="Sertifikat Akreditasi"
                   className="h-56 w-full object-contain group-hover:scale-103 transition"
                 />
                 <p className="mt-2 text-center text-[11px] font-semibold text-slate-600">
-                  Sertifikat Akreditasi LP-347-IDN (Klik Perbesar)
+                  Sertifikat Akreditasi {siteConfig.accreditationNumber} (Klik Perbesar)
                 </p>
               </div>
               <div
                 onClick={() =>
                   setZoomImage({
-                    src: './assets/img/lampiran-akreditasi.png',
-                    title: 'Lampiran Lingkup Akreditasi LP-347-IDN',
+                    src: assets.lampiranAkreditasi,
+                    title: `Lampiran Lingkup Akreditasi ${siteConfig.accreditationNumber}`,
                   })
                 }
                 className="group cursor-zoom-in overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2 shadow-sm hover:shadow-md transition"
               >
                 <img
-                  src="./assets/img/lampiran-akreditasi.png"
-                  alt="Lampiran Akreditasi LP-347-IDN"
+                  src={assets.lampiranAkreditasi}
+                  alt="Lampiran Akreditasi"
                   className="h-56 w-full object-contain group-hover:scale-103 transition"
                 />
                 <p className="mt-2 text-center text-[11px] font-semibold text-slate-600">
@@ -723,7 +866,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Laboratorium Pengujian Pakan, Bahan Pakan & Cairan Rumen
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Laboratorium Pelayanan Kimia <strong>Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)</strong> menerapkan standar internasional <strong>SNI ISO/IEC 17025:2017 (LP-347-IDN)</strong> untuk menjamin integritas, presisi, dan keandalan setiap hasil analisis nutrisi ternak bagi peternak, peneliti, akademisi, dan industri pakan nasional.
+                {siteConfig.labName} <strong>{siteConfig.institutionName}</strong> menerapkan standar internasional <strong>SNI ISO/IEC 17025:2017 ({siteConfig.accreditationNumber})</strong> untuk menjamin integritas, presisi, dan keandalan setiap hasil analisis nutrisi ternak bagi peternak, peneliti, akademisi, dan industri pakan nasional.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                 {[
@@ -773,15 +916,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div
                 onClick={() =>
                   setZoomImage({
-                    src: './assets/img/struktur-organisasi.png',
-                    title: 'Struktur Organisasi BRMP Unggas dan Aneka Ternak',
+                    src: assets.strukturOrganisasi,
+                    title: `Struktur Organisasi — ${siteConfig.institutionName}`,
                   })
                 }
                 className="cursor-zoom-in rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-sm hover:shadow-md transition"
               >
                 <img
-                  src="./assets/img/struktur-organisasi.png"
-                  alt="Struktur Organisasi BRMP"
+                  src={assets.strukturOrganisasi}
+                  alt="Struktur Organisasi"
                   className="max-h-80 w-full object-contain rounded-xl"
                 />
                 <p className="mt-2 text-center text-xs font-semibold text-teal-700">
@@ -797,26 +940,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <footer className="bg-teal-950 text-teal-100 py-12 mt-auto">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
           <div className="space-y-2.5 text-xs">
-            <h4 className="text-base font-extrabold text-white">
-              Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)
-            </h4>
+            <h4 className="text-base font-extrabold text-white">{siteConfig.institutionName}</h4>
             <p className="flex items-start gap-2 text-teal-200">
               <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>Jl. Raya Veteran III No.1, Banjarwaru, Kec. Ciawi, Kabupaten Bogor, Jawa Barat 16720</span>
+              <span>{siteConfig.alamatLengkap}</span>
             </p>
             <p className="flex items-center gap-2 text-teal-200">
               <Phone className="h-4 w-4 shrink-0" />
-              <span>WA Layanan: (+62) 858 8824 5075 (Chat Only) • Fax: (+62) 251 8240754</span>
+              <span>
+                WA Layanan: {siteConfig.whatsappDisplay}
+                {siteConfig.faxDisplay ? ` • Fax: ${siteConfig.faxDisplay}` : ''}
+              </span>
             </p>
             <p className="text-teal-300">
-              Email: brmp.unggas@pertanian.go.id • Jam Operasional: Senin–Jumat 08.00 – 17.00 WIB
+              Email: {siteConfig.emailLayanan} • Jam Operasional: {siteConfig.jamOperasional}
             </p>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-teal-800 h-48">
             <iframe
-              title="Lokasi BRMP Unggas Ciawi Bogor"
-              src="https://maps.google.com/maps?q=Balai%20Pengujian%20Standar%20Instrumen%20Unggas%20dan%20Aneka%20Ternak%20Ciawi&t=&z=15&ie=UTF8&iwloc=&output=embed"
+              title="Lokasi Laboratorium"
+              src={siteConfig.mapsEmbedUrl}
               className="h-full w-full border-0"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
@@ -824,7 +968,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mt-8 pt-6 border-t border-teal-900 text-center text-xs text-teal-400">
-          © {new Date().getFullYear()} KRYPTON — BRMP Unggas Kementerian Pertanian RI. All Rights Reserved.
+          © {new Date().getFullYear()} {siteConfig.appName} — {siteConfig.institutionName}. All Rights Reserved.
         </div>
       </footer>
 

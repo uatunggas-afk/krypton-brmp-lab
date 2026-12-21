@@ -1,35 +1,169 @@
 import type {
-  BillingRecord,
+  AssetSlotKey,
   BillingStatus,
   ComplaintF79,
+  ResolvedAssetUrls,
+  SiteConfig,
   StatusHistoryEntry,
   StoredFileMeta,
   Submission,
-  SurveyIKMRecord,
   TestingStatus,
   UserAccount,
 } from '../types';
-import { calculateParametersTotal, formatRupiah } from '../data/tariffs';
-import { generateDemoSignatureDataUrl, generateSimpleOfficialPdfDataUrl } from './pdfGenerator';
 
-const DB_NAME = 'krypton_brmp_db_v4';
+const DB_NAME = 'krypton_brmp_prod_v5';
 const DB_VERSION = 1;
 const STATE_STORE = 'app_state';
 const FILE_STORE = 'files';
-const STATE_KEY = 'krypton_main_state_v4';
-const SESSION_KEY = 'krypton_current_user_id_v4';
-const CHANNEL_NAME = 'krypton_brmp_realtime_sync';
+const STATE_KEY = 'krypton_prod_state_v5';
+const SESSION_KEY = 'krypton_prod_session_v5';
+const CHANNEL_NAME = 'krypton_brmp_prod_sync_v5';
 
 export interface KryptonDatabaseState {
   users: UserAccount[];
   submissions: Submission[];
   complaints: ComplaintF79[];
+  siteConfig: SiteConfig;
   updatedAt: string;
+}
+
+export const DEFAULT_ASSET_URLS: ResolvedAssetUrls = {
+  logo: './assets/img/logo.png',
+  heroBg: './assets/img/bg-lab.jpg',
+  heroCardImg: './assets/img/laboran.jpeg',
+  sertifikatAkreditasi: './assets/img/sertifikat-akreditasi.png',
+  lampiranAkreditasi: './assets/img/lampiran-akreditasi.png',
+  strukturOrganisasi: './assets/img/struktur-organisasi.png',
+  posterPengumuman: './assets/img/popup2.jpeg',
+  bukuPanduanPdf: './assets/panduan/buku-panduan.pdf',
+  templateSuratPdf: './assets/template/template_surat_permohonan.pdf',
+};
+
+export interface AssetSlotDescriptor {
+  key: AssetSlotKey;
+  folder: '/public_html/assets/img/' | '/public_html/assets/dokumen/';
+  fileNameHint: string;
+  title: string;
+  description: string;
+  accept: string;
+  kind: 'image' | 'pdf';
+}
+
+export const ASSET_SLOT_DESCRIPTORS: AssetSlotDescriptor[] = [
+  {
+    key: 'logo',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'logo.png',
+    title: 'Logo Utama Website & Kop Dokumen',
+    description: 'Tampil pada Navbar, Halaman Login, Invoice SIMPONI, dan Kop Kontrak F 7.1.',
+    accept: 'image/png,image/jpeg,image/webp,image/svg+xml',
+    kind: 'image',
+  },
+  {
+    key: 'heroBg',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'bg-lab.jpg',
+    title: 'Gambar Background Header / Hero Beranda',
+    description: 'Gambar latar belakang utama pada bagian atas (Hero Header) halaman depan.',
+    accept: 'image/png,image/jpeg,image/webp',
+    kind: 'image',
+  },
+  {
+    key: 'heroCardImg',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'laboran.jpeg',
+    title: 'Foto Kartu Header (Suasana Laboratorium)',
+    description: 'Foto kegiatan analis/instrumen di sisi kanan header halaman depan.',
+    accept: 'image/png,image/jpeg,image/webp',
+    kind: 'image',
+  },
+  {
+    key: 'sertifikatAkreditasi',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'sertifikat-akreditasi.png',
+    title: 'Sertifikat Akreditasi KAN (ISO/IEC 17025)',
+    description: 'Gambar sertifikat akreditasi laboratorium yang dapat diperbesar pengunjung.',
+    accept: 'image/png,image/jpeg,image/webp',
+    kind: 'image',
+  },
+  {
+    key: 'lampiranAkreditasi',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'lampiran-akreditasi.png',
+    title: 'Lampiran Lingkup Akreditasi',
+    description: 'Gambar lampiran daftar parameter terakreditasi di halaman profil.',
+    accept: 'image/png,image/jpeg,image/webp',
+    kind: 'image',
+  },
+  {
+    key: 'strukturOrganisasi',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'struktur-organisasi.png',
+    title: 'Bagan Struktur Organisasi',
+    description: 'Gambar bagan tata kelola dan struktur organisasi balai/laboratorium.',
+    accept: 'image/png,image/jpeg,image/webp',
+    kind: 'image',
+  },
+  {
+    key: 'posterPengumuman',
+    folder: '/public_html/assets/img/',
+    fileNameHint: 'popup2.jpeg',
+    title: 'Poster Pengumuman / Banner IKM',
+    description: 'Gambar poster pengumuman/IKM yang tampil pada popup beranda.',
+    accept: 'image/png,image/jpeg,image/webp',
+    kind: 'image',
+  },
+  {
+    key: 'bukuPanduanPdf',
+    folder: '/public_html/assets/dokumen/',
+    fileNameHint: 'buku-panduan.pdf',
+    title: 'Dokumen Buku Panduan Pelanggan (.PDF)',
+    description: 'Berkas PDF buku panduan penggunaan aplikasi pada menu atas beranda.',
+    accept: 'application/pdf,.pdf',
+    kind: 'pdf',
+  },
+  {
+    key: 'templateSuratPdf',
+    folder: '/public_html/assets/dokumen/',
+    fileNameHint: 'template_surat_permohonan.pdf',
+    title: 'Template Surat Permohonan Pengujian (.PDF / .DOCX)',
+    description: 'Berkas contoh/template surat permohonan pada formulir pengajuan pelanggan.',
+    accept: '.pdf,.doc,.docx,application/pdf',
+    kind: 'pdf',
+  },
+];
+
+export function createDefaultSiteConfig(): SiteConfig {
+  return {
+    appName: 'KRYPTON',
+    appSubtitle: 'Konektivitas Registrasi, Informasi & Pelaporan Laboratorium Terpadu Online',
+    heroDescription:
+      'Layanan digital pengujian Pakan Ternak, Bahan Pakan Ternak, dan Cairan Rumen pada Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas). Pengajuan sampel, tanda tangan kontrak F 7.1, penerbitan & unggah Billing PNBP SIMPONI, hingga unduh LHU PDF resmi dalam satu alur transparan.',
+    institutionName: 'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)',
+    labName: 'Laboratorium Pelayanan Kimia',
+    accreditationNumber: 'LP-347-IDN',
+    manajerTeknis: 'Devi Alfionita, S.Si',
+    whatsappNumber: '6285888245075',
+    whatsappDisplay: '(+62) 858 8824 5075 (Chat Only)',
+    faxDisplay: '(+62) 251 8240754',
+    emailLayanan: 'brmp.unggas@pertanian.go.id',
+    jamOperasional: 'Senin–Jumat 08.00 – 17.00 WIB',
+    alamatLengkap:
+      'Jl. Raya Veteran III No.1, Banjarwaru, Kecamatan Ciawi, Kabupaten Bogor, Jawa Barat 16720',
+    videoPanduanUrl: 'https://canva.link/e2qbg7dtu7wzfw6',
+    googleFormIkmUrl: 'https://forms.gle/3unCbFkn76CGYNcp7',
+    mapsEmbedUrl:
+      'https://maps.google.com/maps?q=Balai%20Pengujian%20Standar%20Instrumen%20Unggas%20dan%20Aneka%20Ternak%20Ciawi&t=&z=15&ie=UTF8&iwloc=&output=embed',
+    showAnnouncementPopup: false,
+    customAssets: {},
+    extraDocuments: [],
+  };
 }
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
-const GOOGLE_SHEETS_WEBHOOK = (import.meta.env.VITE_GOOGLE_SHEETS_WEBHOOK_URL as string | undefined)?.trim() || '';
+const GOOGLE_SHEETS_WEBHOOK =
+  (import.meta.env.VITE_GOOGLE_SHEETS_WEBHOOK_URL as string | undefined)?.trim() || '';
 
 export function isCloudSyncConfigured(): boolean {
   return Boolean(SUPABASE_URL && SUPABASE_KEY);
@@ -93,7 +227,6 @@ function notifyAllTabs() {
   syncChannel?.postMessage({ type: 'DB_UPDATED', ts: Date.now() });
 }
 
-// Helper: Add working days (Mon-Fri) for ISO 17025 14-working-day SLA
 export function addWorkingDays(startIso: string, workingDays: number): string {
   const date = new Date(startIso);
   let added = 0;
@@ -219,7 +352,23 @@ export async function getStoredFileDataUrl(fileId: string): Promise<string | und
   return undefined;
 }
 
-// Auto-update any expired 7-day billings on load
+export async function resolveSiteAssetUrls(siteConfig?: SiteConfig): Promise<ResolvedAssetUrls> {
+  const urls: ResolvedAssetUrls = { ...DEFAULT_ASSET_URLS };
+  if (!siteConfig?.customAssets) return urls;
+
+  const entries = Object.entries(siteConfig.customAssets) as [AssetSlotKey, StoredFileMeta | undefined][];
+  await Promise.all(
+    entries.map(async ([slot, meta]) => {
+      if (!meta) return;
+      const dataUrl = await getStoredFileDataUrl(meta.fileId);
+      if (dataUrl) {
+        urls[slot] = dataUrl;
+      }
+    })
+  );
+  return urls;
+}
+
 function enforceBillingExpirationRules(state: KryptonDatabaseState): boolean {
   let mutated = false;
   const now = Date.now();
@@ -245,443 +394,31 @@ function enforceBillingExpirationRules(state: KryptonDatabaseState): boolean {
   return mutated;
 }
 
-async function createInitialSeedState(): Promise<KryptonDatabaseState> {
-  const now = new Date();
-  const daysAgo = (d: number) => new Date(now.getTime() - d * 86400000).toISOString();
-  const daysFromNow = (d: number) => new Date(now.getTime() + d * 86400000).toISOString();
-
-  const users: UserAccount[] = [
-    {
-      id: 'USR_ADMIN_01',
-      username: 'admin',
-      password: 'password123',
-      role: 'admin',
-      namaLengkap: 'Admin & Bendahara Lab Kimia BRMP',
-      instansi: 'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)',
-      pekerjaan: 'Pengelola Layanan & Bendahara Penerimaan PNBP',
-      jabatan: 'Admin Pelayanan & Bendahara PNBP',
-      email: 'brmp.unggas@pertanian.go.id',
-      noHp: '085888245075',
-      alamat: 'Jl. Raya Veteran III No.1, Banjarwaru, Kec. Ciawi, Kab. Bogor, Jawa Barat 16720',
-      createdAt: daysAgo(120),
-    },
-    {
-      id: 'USR_CUST_01',
-      username: 'pelanggan',
-      password: 'password123',
-      role: 'pelanggan',
-      namaLengkap: 'Dr. Budi Santoso, S.Pt., M.Si.',
-      instansi: 'Fakultas Peternakan IPB University',
-      pekerjaan: 'Dosen & Peneliti Nutrisi Unggas',
-      email: 'budi.santoso@apps.ipb.ac.id',
-      noHp: '081288997766',
-      alamat: 'Jl. Agatis Kampus IPB Dramaga, Bogor, Jawa Barat 16680',
-      createdAt: daysAgo(45),
-    },
-    {
-      id: 'USR_CUST_02',
-      username: 'pakanjaya',
-      password: 'password123',
-      role: 'pelanggan',
-      namaLengkap: 'Ir. Siti Rahmawati',
-      instansi: 'PT Pakan Unggas Nusantara',
-      pekerjaan: 'Quality Assurance Manager',
-      email: 'qa@pakanunggasnusantara.co.id',
-      noHp: '081311223344',
-      alamat: 'Kawasan Industri Cikupa Mas Kav. 12, Tangerang, Banten',
-      createdAt: daysAgo(30),
-    },
-  ];
-
-  const sigBudi = generateDemoSignatureDataUrl('Dr. Budi Santoso');
-  const sigSiti = generateDemoSignatureDataUrl('Ir. Siti Rahmawati');
-
-  // Seed authentic downloadable PDF files in IndexedDB
-  const surat1Pdf = generateSimpleOfficialPdfDataUrl(
-    'SURAT PERMOHONAN PENGUJIAN LABORATORIUM',
-    'Fakultas Peternakan IPB University -> Laboratorium Pelayanan Kimia BRMP Unggas',
-    [
-      `Tanggal Surat   : ${new Date(daysAgo(16)).toLocaleDateString('id-ID')}`,
-      'Kepada Yth.     : Kepala Balai Perakitan dan Pengujian Unggas dan Aneka Ternak di Bogor',
-      '',
-      '## IDENTITAS PEMOHON',
-      'Nama Pemohon    : Dr. Budi Santoso, S.Pt., M.Si.',
-      'Instansi        : Fakultas Peternakan IPB University',
-      'Email / No. HP  : budi.santoso@apps.ipb.ac.id / 081288997766',
-      '',
-      '## RINCIAN CONTOH UJI',
-      'Jenis Contoh    : Pakan Ternak - Ransum Ayam Broiler Starter Fase 1',
-      'Jumlah & Berat  : 3 Sampel (@ 500 gram, kondisi Kering Halus)',
-      'Parameter Uji   : Air, Protein Kasar, Lemak Kasar, Serat Kasar, Abu, Kalsium (Ca), Fosfor (P)',
-      '',
-      'Demikian surat permohonan ini kami sampaikan. Terima kasih atas kerja samanya.',
-      'Tertanda Digital: Dr. Budi Santoso, S.Pt., M.Si.',
-    ]
-  );
-  const metaSurat1 = await saveDataUrlFile(surat1Pdf, 'Surat_Permohonan_IPB_Broiler.pdf', 'application/pdf', 3840, 'Dr. Budi Santoso, S.Pt., M.Si.');
-
-  const bill1Pdf = generateSimpleOfficialPdfDataUrl(
-    'BUKTI PEMBUATAN TAGIHAN PNBP (SIMPONI)',
-    'Kementerian Pertanian RI - Balai Perakitan dan Pengujian Unggas dan Aneka Ternak',
-    [
-      '## DATA TAGIHAN PENERIMAAN NEGARA BUKAN PAJAK (PNBP)',
-      'Kode Billing SIMPONI : 820261205001140',
-      'Nomor Order / LP     : REG-2026-0001 / LP001/XII/2026',
-      'Nama Wajib Bayar     : Dr. Budi Santoso, S.Pt., M.Si. (Fakultas Peternakan IPB University)',
-      'Dasar Hukum Tarif    : Peraturan Pemerintah (PP) Nomor 28 Tahun 2023',
-      '',
-      '## RINCIAN LAYANAN PENGUJIAN LABORATORIUM KIMIA',
-      'Contoh Uji           : Pakan Ternak - Ransum Ayam Broiler Starter (3 Sampel)',
-      'Parameter            : Air, Protein Kasar, Lemak Kasar, Serat Kasar, Abu, Ca, P',
-      'Biaya per Sampel     : Rp 380.000 x 3 Sampel',
-      'TOTAL TAGIHAN PNBP   : Rp 1.140.000 (Satu Juta Seratus Empat Puluh Ribu Rupiah)',
-      '',
-      'Kanal Pembayaran     : Semua Bank Persepsi / Pos / M-Banking Menu Penerimaan Negara (MPN G3)',
-      'Status Tagihan       : LUNAS TERVERIFIKASI (NTPN: A7F92B4410C8D12E)',
-    ]
-  );
-  const metaBill1 = await saveDataUrlFile(bill1Pdf, 'Billing_SIMPONI_LP001_XII_2026.pdf', 'application/pdf', 4120, 'Admin & Bendahara Lab Kimia BRMP');
-
-  const bukti1Pdf = generateSimpleOfficialPdfDataUrl(
-    'BUKTI PENERIMAAN NEGARA (BPN) - BNI MOBILE',
-    'Pembayaran Tagihan PNBP SIMPONI Kementerian Pertanian RI',
-    [
-      '## TRANSAKSI BERHASIL',
-      'Kode Billing         : 820261205001140',
-      'NTPN                 : A7F92B4410C8D12E',
-      'NTB / No. Referensi  : 000984127361',
-      'Nama Wajib Bayar     : DR BUDI SANTOSO',
-      'Nominal Pembayaran   : Rp 1.140.000',
-      'Bank Persepsi        : PT Bank Negara Indonesia (Persero) Tbk',
-    ]
-  );
-  const metaBukti1 = await saveDataUrlFile(bukti1Pdf, 'Bukti_Bayar_BNI_820261205001140.pdf', 'application/pdf', 3210, 'Dr. Budi Santoso, S.Pt., M.Si.');
-
-  const lhu1Pdf = generateSimpleOfficialPdfDataUrl(
-    'LAPORAN HASIL UJI (LHU) - LP-347-IDN',
-    'Laboratorium Pelayanan Kimia - Balai Perakitan dan Pengujian Unggas dan Aneka Ternak',
-    [
-      '## IDENTITAS LAPORAN HASIL UJI (ISO/IEC 17025:2017)',
-      'Nomor LHU / No. LP   : LHU-001/LPK-BRMP/XII/2026  (No. Penerimaan: LP001/XII/2026)',
-      'Nama Pelanggan       : Dr. Budi Santoso, S.Pt., M.Si.',
-      'Instansi             : Fakultas Peternakan IPB University',
-      'Jenis & Kode Sampel  : Pakan Ternak - Ransum Ayam Broiler Starter (S-001 s/d S-003)',
-      '',
-      '## RINGKASAN RATA-RATA HASIL ANALISIS KIMIA (AS FED)',
-      '1. Kadar Air (Terakreditasi)         : 11.42 %   (Metode: SNI 01-2891-1992)',
-      '2. Protein Kasar (Terakreditasi)     : 21.85 %   (Metode: AOAC Kjeldahl)',
-      '3. Lemak Kasar (Terakreditasi)       :  5.64 %   (Metode: SNI 01-2891-1992 Soxhlet)',
-      '4. Serat Kasar (Terakreditasi)       :  3.91 %   (Metode: SNI 01-2891-1992)',
-      '5. Abu (Terakreditasi)               :  6.18 %   (Metode: SNI 01-2891-1992)',
-      '6. Kalsium / Ca (Terakreditasi)      :  0.98 %   (Metode: AAS)',
-      '7. Fosfor / P (Terakreditasi)        :  0.71 %   (Metode: Spektrofotometri UV-Vis)',
-      '',
-      'Disahkan di Bogor oleh Manajer Teknis Laboratorium Pelayanan Kimia:',
-      'Devi Alfionita, S.Si',
-    ]
-  );
-  const metaLhu1 = await saveDataUrlFile(lhu1Pdf, 'LHU_Resmi_LP001_XII_2026.pdf', 'application/pdf', 4680, 'Admin & Bendahara Lab Kimia BRMP');
-
-  const bill2Pdf = generateSimpleOfficialPdfDataUrl(
-    'SURAT TAGIHAN BILLING PNBP (SIMPONI)',
-    'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak - BRMP Unggas',
-    [
-      '## KODE BILLING RESMI BENDAHARA PENERIMAAN',
-      'Kode Billing SIMPONI : 820261219000600',
-      'Nomor Order / No. LP : REG-2026-0002 / LP002/XII/2026',
-      'Nama Pemohon         : Dr. Budi Santoso, S.Pt., M.Si. (Fakultas Peternakan IPB University)',
-      'Masa Berlaku Billing : 7 Hari Kalender sejak diterbitkan',
-      '',
-      '## RINCIAN BIAYA PENGUJIAN (PP NO. 28 TAHUN 2023)',
-      'Contoh Uji           : Bahan Pakan - Dedak Padi & Bungkil Kedelai (2 Sampel)',
-      'Parameter            : Air, PK, LK, EK, SK, Abu, BETN/TDN (Paket Proksimat Lengkap)',
-      'Biaya per Sampel     : Rp 300.000 x 2 Sampel',
-      'TOTAL TAGIHAN        : Rp 600.000 (Enam Ratus Ribu Rupiah)',
-      '',
-      'Silakan lakukan pembayaran melalui menu Penerimaan Negara (MPN/SIMPONI) dan unggah bukti bayar di KRYPTON.',
-    ]
-  );
-  const metaBill2 = await saveDataUrlFile(bill2Pdf, 'Billing_SIMPONI_LP002_XII_2026.pdf', 'application/pdf', 3990, 'Admin & Bendahara Lab Kimia BRMP');
-
-  const metaSurat2 = await saveDataUrlFile(surat1Pdf, 'Surat_Permohonan_Proksimat_Dedak.pdf', 'application/pdf', 3840, 'Dr. Budi Santoso, S.Pt., M.Si.');
-  const metaSurat3 = await saveDataUrlFile(surat1Pdf, 'Surat_Permohonan_Cairan_Rumen.pdf', 'application/pdf', 3840, 'Dr. Budi Santoso, S.Pt., M.Si.');
-  const metaSurat4 = await saveDataUrlFile(surat1Pdf, 'Surat_Permohonan_PT_Pakan_Unggas.pdf', 'application/pdf', 3840, 'Ir. Siti Rahmawati');
-  const metaBill4 = await saveDataUrlFile(bill2Pdf, 'Billing_SIMPONI_LP003_XII_2026.pdf', 'application/pdf', 3990, 'Admin & Bendahara Lab Kimia BRMP');
-  const metaBukti4 = await saveDataUrlFile(bukti1Pdf, 'Bukti_Transfer_Mandiri_PT_PUN.pdf', 'application/pdf', 3210, 'Ir. Siti Rahmawati');
-
-  const c1 = calculateParametersTotal(['Air', 'PK', 'LK', 'SK', 'Abu', 'Ca', 'P'], 3);
-  const c2 = calculateParametersTotal(['Air', 'PK', 'LK', 'EK', 'SK', 'Abu', 'BETN/TDN'], 2);
-  const c3 = calculateParametersTotal(['pH', 'Amonia (NH3)', 'VFA', 'KCBK & KCBO'], 4);
-  const c4 = calculateParametersTotal(['Air', 'PK', 'Abu', 'Ca', 'P'], 2);
-
-  const sub1Bill: BillingRecord = {
-    version: 1,
-    kodeBilling: '820261205001140',
-    bankKanal: 'SIMPONI PNBP (BNI / Mandiri / BRI / ATM Persepsi)',
-    nominalTagihan: c1.grandTotal,
-    issuedAt: daysAgo(15),
-    expiresAt: daysAgo(8),
-    catatanBendahara: 'Tagihan resmi PNBP sesuai PP No. 28 Tahun 2023 untuk 3 sampel Ransum Broiler.',
-    fileBilling: metaBill1,
-    issuedBy: 'Admin & Bendahara Lab Kimia BRMP',
+// Clean Production State: NO fake demo customers or fake submissions!
+// Only initial Administrator account (matching original BRMP Lab System: admin / admin123, changeable in Admin Settings).
+function createCleanProductionState(): KryptonDatabaseState {
+  const nowIso = new Date().toISOString();
+  const initialAdmin: UserAccount = {
+    id: 'USR_ADMIN_PRIMARY',
+    username: 'admin',
+    password: 'admin123',
+    role: 'admin',
+    namaLengkap: 'Administrator Laboratorium BRMP',
+    instansi: 'Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)',
+    pekerjaan: 'Pengelola Layanan & Bendahara Penerimaan',
+    jabatan: 'Administrator & Bendahara PNBP',
+    email: 'brmp.unggas@pertanian.go.id',
+    noHp: '085888245075',
+    alamat: 'Jl. Raya Veteran III No.1, Banjarwaru, Kec. Ciawi, Kab. Bogor, Jawa Barat 16720',
+    createdAt: nowIso,
   };
-
-  const sub2Bill: BillingRecord = {
-    version: 1,
-    kodeBilling: '820261219000600',
-    bankKanal: 'SIMPONI PNBP (BNI / Mandiri / BRI / ATM Persepsi)',
-    nominalTagihan: c2.grandTotal,
-    issuedAt: daysAgo(1),
-    expiresAt: daysFromNow(6),
-    catatanBendahara: 'Silakan bayar melalui menu Bayar -> Penerimaan Negara dengan Kode Billing 15 digit di atas sebelum masa aktif 7 hari berakhir.',
-    fileBilling: metaBill2,
-    issuedBy: 'Admin & Bendahara Lab Kimia BRMP',
-  };
-
-  const sub4Bill: BillingRecord = {
-    version: 1,
-    kodeBilling: '820261215000540',
-    bankKanal: 'SIMPONI PNBP (BNI / Mandiri / BRI / ATM Persepsi)',
-    nominalTagihan: c4.grandTotal,
-    issuedAt: daysAgo(5),
-    expiresAt: daysFromNow(2),
-    catatanBendahara: 'Billing PNBP untuk 2 sampel Konsentrat Itik Petelur.',
-    fileBilling: metaBill4,
-    issuedBy: 'Admin & Bendahara Lab Kimia BRMP',
-  };
-
-  const submissions: Submission[] = [
-    {
-      id: 'SUB_001',
-      kodeOrder: 'REG-2026-0001',
-      noLp: 'LP001/XII/2026',
-      nomorSampel: 'S-001 s/d S-003',
-      pelangganId: 'USR_CUST_01',
-      namaPemohon: 'Dr. Budi Santoso, S.Pt., M.Si.',
-      pekerjaan: 'Dosen & Peneliti Nutrisi Unggas',
-      namaInstansi: 'Fakultas Peternakan IPB University',
-      alamatInstansi: 'Jl. Agatis Kampus IPB Dramaga, Bogor, Jawa Barat 16680',
-      noHp: '081288997766',
-      email: 'budi.santoso@apps.ipb.ac.id',
-      jenisContoh: 'Pakan Ternak',
-      deskripsiContoh: 'Ransum Ayam Broiler Starter Fase 1 (Kode Perlakuan R1, R2, R3)',
-      jumlahSampel: 3,
-      kondisiContoh: 'Kering / Halus (Kemasan Kedap)',
-      beratVolume: '500 gram',
-      selectedParamCodes: ['Air', 'PK', 'LK', 'SK', 'Abu', 'Ca', 'P'],
-      parameterLabels: c1.labels,
-      biayaPerSampel: c1.perSample,
-      totalBiaya: c1.grandTotal,
-      catatanPemohon: 'Mohon hasil dilaporkan dalam basis As Fed.',
-      suratPermohonan: metaSurat1,
-      tandaTanganSurat: sigBudi,
-      kontrakF71: {
-        kesanggupanPersonil: true,
-        kondisiAlatBaik: true,
-        ketersediaanBahanKimia: true,
-        kesanggupan14HariKerja: true,
-        keabsahanMetodeUji: true,
-        manajerTeknis: 'Devi Alfionita, S.Si',
-        catatanKontrak: '',
-        tandaTanganPemohon: sigBudi,
-        signedAt: daysAgo(16),
-      },
-      statusPengujian: 'Selesai',
-      catatanAdmin: 'Pengujian telah selesai dan tervalidasi. Silakan isi Survei Kepuasan Masyarakat (IKM) untuk mengunduh LHU PDF resmi.',
-      tglSampelDiterima: daysAgo(15),
-      estimasiSelesaiSla: addWorkingDays(daysAgo(15), 14),
-      billingStatus: 'Lunas',
-      activeBilling: sub1Bill,
-      billingHistory: [sub1Bill],
-      paymentProof: {
-        paidAt: daysAgo(14),
-        metodeBayar: 'BNI Mobile Banking - Penerimaan Negara (MPN)',
-        namaPengirim: 'Dr. Budi Santoso',
-        ntpn: 'A7F92B4410C8D12E',
-        nominalDibayar: c1.grandTotal,
-        catatanPelanggan: 'Pembayaran lunas sesuai kode billing SIMPONI.',
-        fileBukti: metaBukti1,
-        verifiedAt: daysAgo(14),
-        verifiedBy: 'Admin & Bendahara Lab Kimia BRMP',
-        nomorKwitansi: 'KWT-PNBP/BRMP/2026/0001',
-      },
-      fileLhu: metaLhu1,
-      tglTerbitLhu: daysAgo(2),
-      catatanLhu: 'LHU Resmi terakreditasi KAN LP-347-IDN.',
-      history: [
-        { id: 'H1_1', timestamp: daysAgo(16), actor: 'Dr. Budi Santoso, S.Pt., M.Si.', actorRole: 'pelanggan', category: 'pengujian', title: 'Pengajuan & Kontrak F 7.1 Dikirim', note: '3 sampel Pakan Ternak diajukan secara online.' },
-        { id: 'H1_2', timestamp: daysAgo(15), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'pengujian', title: 'Sampel Fisik Diterima — LP001/XII/2026 Terbit', note: 'Kondisi sampel baik & sesuai. SLA 14 hari kerja dimulai.' },
-        { id: 'H1_3', timestamp: daysAgo(15), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'billing', title: 'Billing PNBP Diterbitkan (820261205001140)', note: `Nominal ${formatRupiah(c1.grandTotal)}, masa aktif 7 hari.` },
-        { id: 'H1_4', timestamp: daysAgo(14), actor: 'Dr. Budi Santoso, S.Pt., M.Si.', actorRole: 'pelanggan', category: 'billing', title: 'Bukti Pembayaran Diunggah', note: 'BNI Mobile Banking - NTPN A7F92B4410C8D12E.' },
-        { id: 'H1_5', timestamp: daysAgo(14), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'billing', title: 'Pembayaran Diverifikasi LUNAS', note: 'Kwitansi KWT-PNBP/BRMP/2026/0001 diterbitkan.' },
-        { id: 'H1_6', timestamp: daysAgo(12), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'pengujian', title: 'Preparasi Sampel', note: 'Penggilingan mesh 1 mm & homogenisasi.' },
-        { id: 'H1_7', timestamp: daysAgo(8), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'pengujian', title: 'Analisis Kimia Laboratorium', note: 'Pengujian Proksimat, AAS (Ca), dan UV-Vis (P).' },
-        { id: 'H1_8', timestamp: daysAgo(4), actor: 'Devi Alfionita, S.Si', actorRole: 'admin', category: 'pengujian', title: 'Validasi Hasil Uji oleh Manajer Teknis', note: 'Kontrol mutu duplo memenuhi syarat keberterimaan.' },
-        { id: 'H1_9', timestamp: daysAgo(2), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'dokumen', title: 'Laporan Hasil Uji (LHU PDF) Diterbitkan — Status Selesai', note: 'Pelanggan dapat mengisi Survei IKM untuk mengunduh LHU.' },
-      ],
-      createdAt: daysAgo(16),
-      updatedAt: daysAgo(2),
-    },
-    {
-      id: 'SUB_002',
-      kodeOrder: 'REG-2026-0002',
-      noLp: 'LP002/XII/2026',
-      nomorSampel: 'S-004 s/d S-005',
-      pelangganId: 'USR_CUST_01',
-      namaPemohon: 'Dr. Budi Santoso, S.Pt., M.Si.',
-      pekerjaan: 'Dosen & Peneliti Nutrisi Unggas',
-      namaInstansi: 'Fakultas Peternakan IPB University',
-      alamatInstansi: 'Jl. Agatis Kampus IPB Dramaga, Bogor, Jawa Barat 16680',
-      noHp: '081288997766',
-      email: 'budi.santoso@apps.ipb.ac.id',
-      jenisContoh: 'Bahan Pakan',
-      deskripsiContoh: 'Dedak Padi Halus Cianjur & Bungkil Kedelai Lokal',
-      jumlahSampel: 2,
-      kondisiContoh: 'Kering / Halus',
-      beratVolume: '400 gram',
-      selectedParamCodes: ['Air', 'PK', 'LK', 'EK', 'SK', 'Abu', 'BETN/TDN'],
-      parameterLabels: c2.labels,
-      biayaPerSampel: c2.perSample,
-      totalBiaya: c2.grandTotal,
-      catatanPemohon: 'Untuk evaluasi bahan baku ransum penelitian hibah.',
-      suratPermohonan: metaSurat2,
-      tandaTanganSurat: sigBudi,
-      kontrakF71: {
-        kesanggupanPersonil: true,
-        kondisiAlatBaik: true,
-        ketersediaanBahanKimia: true,
-        kesanggupan14HariKerja: true,
-        keabsahanMetodeUji: true,
-        manajerTeknis: 'Devi Alfionita, S.Si',
-        catatanKontrak: 'Parameter lainnya: BETN/TDN',
-        tandaTanganPemohon: sigBudi,
-        signedAt: daysAgo(3),
-      },
-      statusPengujian: 'Analisis',
-      catatanAdmin: 'Sampel sedang dalam tahap analisis proksimat & kalorimetri. Dokumen Billing SIMPONI sudah aktif, silakan lakukan pembayaran.',
-      tglSampelDiterima: daysAgo(2),
-      estimasiSelesaiSla: addWorkingDays(daysAgo(2), 14),
-      billingStatus: 'Menunggu Pembayaran',
-      activeBilling: sub2Bill,
-      billingHistory: [sub2Bill],
-      history: [
-        { id: 'H2_1', timestamp: daysAgo(3), actor: 'Dr. Budi Santoso, S.Pt., M.Si.', actorRole: 'pelanggan', category: 'pengujian', title: 'Pengajuan & Kontrak F 7.1 Dikirim', note: '2 sampel Bahan Pakan (Paket Proksimat + BETN/TDN).' },
-        { id: 'H2_2', timestamp: daysAgo(2), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'pengujian', title: 'Sampel Fisik Diterima — LP002/XII/2026 Terbit', note: '2 kemasan sampel diterima utuh di loket pelayanan.' },
-        { id: 'H2_3', timestamp: daysAgo(1), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'billing', title: 'Dokumen Billing Bendahara Diunggah (820261219000600)', note: 'Tenggat pembayaran 7 hari kalender.' },
-        { id: 'H2_4', timestamp: daysAgo(1), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'pengujian', title: 'Analisis Laboratorium Berlangsung', note: 'Tahap ekstraksi Soxhlet & destruksi Kjeldahl.' },
-      ],
-      createdAt: daysAgo(3),
-      updatedAt: daysAgo(1),
-    },
-    {
-      id: 'SUB_003',
-      kodeOrder: 'REG-2026-0003',
-      pelangganId: 'USR_CUST_01',
-      namaPemohon: 'Dr. Budi Santoso, S.Pt., M.Si.',
-      pekerjaan: 'Dosen & Peneliti Nutrisi Unggas',
-      namaInstansi: 'Fakultas Peternakan IPB University',
-      alamatInstansi: 'Jl. Agatis Kampus IPB Dramaga, Bogor, Jawa Barat 16680',
-      noHp: '081288997766',
-      email: 'budi.santoso@apps.ipb.ac.id',
-      jenisContoh: 'Cairan Rumen',
-      deskripsiContoh: 'Cairan Rumen In Vitro Perlakuan Suplementasi Tanin',
-      jumlahSampel: 4,
-      kondisiContoh: 'Cair Dingin (Coolbox 4°C)',
-      beratVolume: '250 ml',
-      selectedParamCodes: ['pH', 'Amonia (NH3)', 'VFA', 'KCBK & KCBO'],
-      parameterLabels: c3.labels,
-      biayaPerSampel: c3.perSample,
-      totalBiaya: c3.grandTotal,
-      catatanPemohon: 'Sampel dikirim via kurir instan menggunakan coolbox hari ini.',
-      suratPermohonan: metaSurat3,
-      tandaTanganSurat: sigBudi,
-      kontrakF71: {
-        kesanggupanPersonil: true,
-        kondisiAlatBaik: true,
-        ketersediaanBahanKimia: true,
-        kesanggupan14HariKerja: true,
-        keabsahanMetodeUji: true,
-        manajerTeknis: 'Devi Alfionita, S.Si',
-        catatanKontrak: 'Parameter lainnya: pH, Amonia (NH3)',
-        tandaTanganPemohon: sigBudi,
-        signedAt: daysAgo(0.3),
-      },
-      statusPengujian: 'Pengajuan Ditinjau',
-      billingStatus: 'Menunggu Billing',
-      billingHistory: [],
-      history: [
-        { id: 'H3_1', timestamp: daysAgo(0.3), actor: 'Dr. Budi Santoso, S.Pt., M.Si.', actorRole: 'pelanggan', category: 'pengujian', title: 'Pengajuan Baru Menunggu Verifikasi & Penerimaan Sampel', note: 'Dokumen Surat Permohonan & Kontrak F 7.1 lengkap.' },
-      ],
-      createdAt: daysAgo(0.3),
-      updatedAt: daysAgo(0.3),
-    },
-    {
-      id: 'SUB_004',
-      kodeOrder: 'REG-2026-0004',
-      noLp: 'LP003/XII/2026',
-      nomorSampel: 'S-006 s/d S-007',
-      pelangganId: 'USR_CUST_02',
-      namaPemohon: 'Ir. Siti Rahmawati',
-      pekerjaan: 'Quality Assurance Manager',
-      namaInstansi: 'PT Pakan Unggas Nusantara',
-      alamatInstansi: 'Kawasan Industri Cikupa Mas Kav. 12, Tangerang, Banten',
-      noHp: '081311223344',
-      email: 'qa@pakanunggasnusantara.co.id',
-      jenisContoh: 'Pakan Ternak',
-      deskripsiContoh: 'Konsentrat Itik Petelur Layer-36 Batch Desember',
-      jumlahSampel: 2,
-      kondisiContoh: 'Kering / Crumble',
-      beratVolume: '1 kg',
-      selectedParamCodes: ['Air', 'PK', 'Abu', 'Ca', 'P'],
-      parameterLabels: c4.labels,
-      biayaPerSampel: c4.perSample,
-      totalBiaya: c4.grandTotal,
-      suratPermohonan: metaSurat4,
-      tandaTanganSurat: sigSiti,
-      kontrakF71: {
-        kesanggupanPersonil: true,
-        kondisiAlatBaik: true,
-        ketersediaanBahanKimia: true,
-        kesanggupan14HariKerja: true,
-        keabsahanMetodeUji: true,
-        manajerTeknis: 'Devi Alfionita, S.Si',
-        catatanKontrak: '',
-        tandaTanganPemohon: sigSiti,
-        signedAt: daysAgo(6),
-      },
-      statusPengujian: 'Validasi',
-      catatanAdmin: 'Menunggu verifikasi pembayaran Bendahara & pengesahan akhir LHU.',
-      tglSampelDiterima: daysAgo(5),
-      estimasiSelesaiSla: addWorkingDays(daysAgo(5), 14),
-      billingStatus: 'Menunggu Verifikasi',
-      activeBilling: sub4Bill,
-      billingHistory: [sub4Bill],
-      paymentProof: {
-        paidAt: daysAgo(0.5),
-        metodeBayar: 'Livin by Mandiri - Penerimaan Negara',
-        namaPengirim: 'PT Pakan Unggas Nusantara',
-        ntpn: 'C91E4D8832A10F77',
-        nominalDibayar: c4.grandTotal,
-        catatanPelanggan: 'Bukti bayar MPN Mandiri terlampir, mohon diverifikasi.',
-        fileBukti: metaBukti4,
-      },
-      history: [
-        { id: 'H4_1', timestamp: daysAgo(6), actor: 'Ir. Siti Rahmawati', actorRole: 'pelanggan', category: 'pengujian', title: 'Pengajuan & Kontrak F 7.1 Dikirim' },
-        { id: 'H4_2', timestamp: daysAgo(5), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'pengujian', title: 'Sampel Diterima — LP003/XII/2026 Terbit' },
-        { id: 'H4_3', timestamp: daysAgo(5), actor: 'Admin & Bendahara Lab Kimia BRMP', actorRole: 'admin', category: 'billing', title: 'Billing PNBP Diterbitkan (820261215000540)' },
-        { id: 'H4_4', timestamp: daysAgo(1), actor: 'Devi Alfionita, S.Si', actorRole: 'admin', category: 'pengujian', title: 'Tahap Validasi Hasil Analisis' },
-        { id: 'H4_5', timestamp: daysAgo(0.5), actor: 'Ir. Siti Rahmawati', actorRole: 'pelanggan', category: 'billing', title: 'Bukti Pembayaran Diunggah — Menunggu Verifikasi Bendahara' },
-      ],
-      createdAt: daysAgo(6),
-      updatedAt: daysAgo(0.5),
-    },
-  ];
 
   return {
-    users,
-    submissions,
+    users: [initialAdmin],
+    submissions: [],
     complaints: [],
-    updatedAt: new Date().toISOString(),
+    siteConfig: createDefaultSiteConfig(),
+    updatedAt: nowIso,
   };
 }
 
@@ -700,7 +437,13 @@ export async function loadDatabaseState(): Promise<KryptonDatabaseState> {
       if (res.ok) {
         const rows = (await res.json()) as { payload: KryptonDatabaseState }[];
         if (rows[0]?.payload) {
-          const cloudState = rows[0].payload;
+          const cloudState: KryptonDatabaseState = {
+            ...rows[0].payload,
+            siteConfig: {
+              ...createDefaultSiteConfig(),
+              ...(rows[0].payload.siteConfig || {}),
+            },
+          };
           enforceBillingExpirationRules(cloudState);
           await idbSet(STATE_STORE, STATE_KEY, cloudState);
           return cloudState;
@@ -713,10 +456,15 @@ export async function loadDatabaseState(): Promise<KryptonDatabaseState> {
 
   let local = await idbGet<KryptonDatabaseState>(STATE_STORE, STATE_KEY);
   if (!local) {
-    local = await createInitialSeedState();
+    local = createCleanProductionState();
     await idbSet(STATE_STORE, STATE_KEY, local);
-  } else if (enforceBillingExpirationRules(local)) {
-    await idbSet(STATE_STORE, STATE_KEY, local);
+  } else {
+    if (!local.siteConfig) {
+      local.siteConfig = createDefaultSiteConfig();
+    }
+    if (enforceBillingExpirationRules(local)) {
+      await idbSet(STATE_STORE, STATE_KEY, local);
+    }
   }
   return local;
 }
@@ -747,10 +495,62 @@ export async function saveDatabaseState(state: KryptonDatabaseState): Promise<vo
   }
 }
 
-export async function resetDemoDatabase(): Promise<KryptonDatabaseState> {
-  const seeded = await createInitialSeedState();
-  await saveDatabaseState(seeded);
-  return seeded;
+export async function exportFullBackupJson(state: KryptonDatabaseState): Promise<string> {
+  const fileIds = new Set<string>();
+  Object.values(state.siteConfig.customAssets || {}).forEach((m) => m && fileIds.add(m.fileId));
+  (state.siteConfig.extraDocuments || []).forEach((d) => fileIds.add(d.file.fileId));
+  state.submissions.forEach((s) => {
+    if (s.suratPermohonan) fileIds.add(s.suratPermohonan.fileId);
+    if (s.activeBilling?.fileBilling) fileIds.add(s.activeBilling.fileBilling.fileId);
+    s.billingHistory.forEach((b) => b.fileBilling && fileIds.add(b.fileBilling.fileId));
+    if (s.paymentProof?.fileBukti) fileIds.add(s.paymentProof.fileBukti.fileId);
+    if (s.fileLhu) fileIds.add(s.fileLhu.fileId);
+  });
+  state.complaints.forEach((c) => {
+    if (c.filePendukung) fileIds.add(c.filePendukung.fileId);
+    if (c.fileTanggapanAdmin) fileIds.add(c.fileTanggapanAdmin.fileId);
+  });
+
+  const filesPayload: Record<string, string> = {};
+  for (const fid of fileIds) {
+    const dataUrl = await getStoredFileDataUrl(fid);
+    if (dataUrl) filesPayload[fid] = dataUrl;
+  }
+
+  return JSON.stringify(
+    {
+      version: 'krypton-brmp-v5',
+      exportedAt: new Date().toISOString(),
+      state,
+      files: filesPayload,
+    },
+    null,
+    2
+  );
+}
+
+export async function importFullBackupJson(rawJson: string): Promise<KryptonDatabaseState> {
+  const parsed = JSON.parse(rawJson) as {
+    state: KryptonDatabaseState;
+    files?: Record<string, string>;
+  };
+  if (!parsed?.state?.users) {
+    throw new Error('Format file backup tidak valid.');
+  }
+  if (parsed.files) {
+    for (const [fid, dataUrl] of Object.entries(parsed.files)) {
+      await idbSet(FILE_STORE, fid, dataUrl);
+    }
+  }
+  const mergedState: KryptonDatabaseState = {
+    ...parsed.state,
+    siteConfig: {
+      ...createDefaultSiteConfig(),
+      ...(parsed.state.siteConfig || {}),
+    },
+  };
+  await saveDatabaseState(mergedState);
+  return mergedState;
 }
 
 export function getSavedSessionUserId(): string | null {
@@ -773,7 +573,6 @@ export function setSavedSessionUserId(userId: string | null): void {
   }
 }
 
-// Optional Google Sheets webhook sync on Sample Receipt (matching original proses_update_pengajuan.php)
 export function syncSampleReceiptToGoogleSheets(sub: Submission): void {
   if (!GOOGLE_SHEETS_WEBHOOK || !sub.noLp) return;
   const payload = {
@@ -793,7 +592,6 @@ export function syncSampleReceiptToGoogleSheets(sub: Submission): void {
   }).catch(() => {});
 }
 
-// Helper: Append history entry cleanly
 export function makeHistory(
   actor: string,
   actorRole: 'pelanggan' | 'admin' | 'sistem',
@@ -859,26 +657,4 @@ export function getTestingBadgeMeta(status: TestingStatus): { label: string; col
     case 'Dibatalkan Pelanggan':
       return { label: 'Dibatalkan Pelanggan', colorClass: 'bg-slate-200 text-slate-700 border-slate-300' };
   }
-}
-
-export function applySurveyAndUnlockLhu(
-  sub: Submission,
-  survey: SurveyIKMRecord,
-  actorName: string
-): Submission {
-  return {
-    ...sub,
-    surveyIkm: survey,
-    updatedAt: new Date().toISOString(),
-    history: [
-      ...sub.history,
-      makeHistory(
-        actorName,
-        'pelanggan',
-        'dokumen',
-        `Survei Kepuasan Masyarakat (IKM: ${survey.ikmIndex.toFixed(1)}) Selesai Diisi`,
-        'Akses unduh Laporan Hasil Uji (LHU PDF) resmi kini terbuka.'
-      ),
-    ],
-  };
 }

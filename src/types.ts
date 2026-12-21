@@ -44,6 +44,50 @@ export interface StoredFileMeta {
   uploadedBy: string;
 }
 
+export type AssetSlotKey =
+  | 'logo'
+  | 'heroBg'
+  | 'heroCardImg'
+  | 'sertifikatAkreditasi'
+  | 'lampiranAkreditasi'
+  | 'strukturOrganisasi'
+  | 'posterPengumuman'
+  | 'bukuPanduanPdf'
+  | 'templateSuratPdf';
+
+export interface CustomPublicDocument {
+  id: string;
+  title: string;
+  category: 'Panduan' | 'Formulir / Template' | 'Pengumuman' | 'Dokumen Mutu';
+  description?: string;
+  file: StoredFileMeta;
+  published: boolean;
+}
+
+export interface SiteConfig {
+  appName: string;
+  appSubtitle: string;
+  heroDescription: string;
+  institutionName: string;
+  labName: string;
+  accreditationNumber: string;
+  manajerTeknis: string;
+  whatsappNumber: string;
+  whatsappDisplay: string;
+  faxDisplay: string;
+  emailLayanan: string;
+  jamOperasional: string;
+  alamatLengkap: string;
+  videoPanduanUrl: string;
+  googleFormIkmUrl: string;
+  mapsEmbedUrl: string;
+  showAnnouncementPopup: boolean;
+  customAssets: Partial<Record<AssetSlotKey, StoredFileMeta>>;
+  extraDocuments: CustomPublicDocument[];
+}
+
+export type ResolvedAssetUrls = Record<AssetSlotKey, string>;
+
 export interface BillingRecord {
   version: number;
   kodeBilling: string;

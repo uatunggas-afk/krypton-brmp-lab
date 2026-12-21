@@ -21,7 +21,6 @@ import {
   Printer,
   RefreshCw,
   Search,
-  ShieldCheck,
   Star,
   Upload,
   UserCog,
@@ -31,6 +30,8 @@ import {
 import type {
   ComplaintF79,
   PaymentProofRecord,
+  ResolvedAssetUrls,
+  SiteConfig,
   StoredFileMeta,
   Submission,
   SurveyIKMRecord,
@@ -50,6 +51,8 @@ import type { OfficialDocMode } from './OfficialDocumentsModal';
 
 interface CustomerPortalProps {
   user: UserAccount;
+  siteConfig: SiteConfig;
+  assets: ResolvedAssetUrls;
   submissions: Submission[];
   complaints: ComplaintF79[];
   pendingInitParams?: { codes: string[]; qty: number } | null;
@@ -60,7 +63,6 @@ interface CustomerPortalProps {
   onUpdateUserProfile: (updated: UserAccount) => void;
   onPreviewFile: (file: StoredFileMeta, title?: string) => void;
   onOpenOfficialDoc: (doc: OfficialDocMode) => void;
-  onSwitchToAdminDemo?: () => void;
   onBackLanding: () => void;
   onLogout: () => void;
   onNotify: (msg: string, type?: 'success' | 'info' | 'error') => void;
@@ -68,6 +70,8 @@ interface CustomerPortalProps {
 
 export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   user,
+  siteConfig,
+  assets,
   submissions,
   complaints,
   pendingInitParams,
@@ -78,7 +82,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   onUpdateUserProfile,
   onPreviewFile,
   onOpenOfficialDoc,
-  onSwitchToAdminDemo,
   onBackLanding,
   onLogout,
   onNotify,
@@ -88,7 +91,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('semua');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  // Modals
   const [showNewModal, setShowNewModal] = useState(Boolean(pendingInitParams));
   const [cloneSource, setCloneSource] = useState<Submission | null>(null);
 
@@ -103,7 +105,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   // Re-Billing Request Modal State
   const [rebillSub, setRebillSub] = useState<Submission | null>(null);
-  const [rebillReason, setRebillReason] = useState('Masa berlaku kode billing 7 hari telah habis, mohon diterbitkan kode billing baru.');
+  const [rebillReason, setRebillReason] = useState(
+    'Masa berlaku kode billing 7 hari telah habis, mohon diterbitkan kode billing baru.'
+  );
 
   // IKM Survey Modal State
   const [surveySub, setSurveySub] = useState<Submission | null>(null);
@@ -164,10 +168,19 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   const filteredSubs = useMemo(() => {
     return mySubmissions.filter((s) => {
-      if (statusFilter === 'billing_aktif' && s.billingStatus !== 'Menunggu Pembayaran' && s.billingStatus !== 'Bukti Ditolak') {
+      if (
+        statusFilter === 'billing_aktif' &&
+        s.billingStatus !== 'Menunggu Pembayaran' &&
+        s.billingStatus !== 'Bukti Ditolak'
+      ) {
         return false;
       }
-      if (statusFilter === 'proses' && (s.statusPengujian === 'Selesai' || s.statusPengujian === 'Pengajuan Ditolak' || s.statusPengujian === 'Dibatalkan Pelanggan')) {
+      if (
+        statusFilter === 'proses' &&
+        (s.statusPengujian === 'Selesai' ||
+          s.statusPengujian === 'Pengajuan Ditolak' ||
+          s.statusPengujian === 'Dibatalkan Pelanggan')
+      ) {
         return false;
       }
       if (statusFilter === 'selesai' && s.statusPengujian !== 'Selesai') {
@@ -185,8 +198,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const stats = useMemo(() => {
     const total = mySubmissions.length;
     const proses = mySubmissions.filter(
-      (s) =>
-        !['Selesai', 'Pengajuan Ditolak', 'Dibatalkan Pelanggan'].includes(s.statusPengujian)
+      (s) => !['Selesai', 'Pengajuan Ditolak', 'Dibatalkan Pelanggan'].includes(s.statusPengujian)
     ).length;
     const menungguBayar = mySubmissions.filter(
       (s) => s.billingStatus === 'Menunggu Pembayaran' || s.billingStatus === 'Bukti Ditolak'
@@ -379,12 +391,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     onCreateComplaint(newComp, updatedSub);
 
     const pesanWa =
-      `Halo Admin BRMP Unggas,\n\n` +
-      `Saya *${user.namaLengkap}* (${user.instansi}) telah mengirimkan *Form Pengaduan (F 7.9)* di sistem KRYPTON.\n` +
+      `Halo Admin ${siteConfig.labName},\n\n` +
+      `Saya *${user.namaLengkap}* (${user.instansi}) telah mengirimkan *Form Pengaduan (F 7.9)* di sistem ${siteConfig.appName}.\n` +
       `No. LP: *${newComp.noLp}*\n` +
       `Contoh Uji: *${newComp.jenisContoh}*\n\n` +
       `Mohon konfirmasi terkait tindak lanjut penanganannya. Terima kasih.`;
-    const waUrl = `https://wa.me/6285888245075?text=${encodeURIComponent(pesanWa)}`;
+    const waUrl = `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(pesanWa)}`;
 
     setSubmittedWaModal({
       waUrl,
@@ -421,20 +433,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
-              src="./assets/img/logo.png"
-              alt="Logo BRMP"
+              src={assets.logo}
+              alt="Logo"
               className="h-10 w-10 rounded-xl bg-white p-1 object-contain"
             />
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base tracking-wide">KRYPTON</span>
+                <span className="font-extrabold text-base tracking-wide">{siteConfig.appName}</span>
                 <span className="rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200">
                   Portal Pelanggan
                 </span>
               </div>
-              <p className="text-[11px] text-teal-100 hidden sm:block">
-                Laboratorium Pelayanan Kimia BRMP Unggas
-              </p>
+              <p className="text-[11px] text-teal-100 hidden sm:block">{siteConfig.labName}</p>
             </div>
           </div>
 
@@ -446,16 +456,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             >
               <Home className="h-3.5 w-3.5" /> Beranda
             </button>
-            {onSwitchToAdminDemo && (
-              <button
-                type="button"
-                onClick={onSwitchToAdminDemo}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-900 hover:bg-amber-300 shadow-xs cursor-pointer"
-                title="Beralih ke Portal Admin & Bendahara untuk mencoba Upload Billing & Verifikasi"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" /> Mode Admin / Bendahara
-              </button>
-            )}
             <button
               type="button"
               onClick={onLogout}
@@ -496,7 +496,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       </header>
 
       <main className="mx-auto max-w-7xl w-full px-4 sm:px-6 py-6 flex-1 space-y-6">
-        {/* Welcome Banner */}
         <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900">
@@ -521,7 +520,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
         {activeTab === 'pengajuan' && (
           <>
-            {/* KPI Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               {[
                 ['Total Pengajuan', stats.total, 'text-teal-700 bg-teal-50 border-teal-200', FileText],
@@ -547,7 +545,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               })}
             </div>
 
-            {/* Workflow Info Alert */}
             <div className="rounded-2xl border border-teal-200 bg-teal-50/75 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-teal-950">
               <div className="flex items-start gap-3 max-w-4xl">
                 <HelpCircle className="h-5 w-5 text-teal-700 shrink-0 mt-0.5" />
@@ -564,7 +561,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </button>
             </div>
 
-            {/* Filter & Search Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -600,13 +596,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </div>
             </div>
 
-            {/* Submission Cards List */}
             {filteredSubs.length === 0 ? (
               <div className="rounded-3xl bg-white p-12 text-center border border-slate-200">
                 <FlaskConical className="mx-auto h-12 w-12 text-slate-300 mb-3" />
-                <h3 className="font-bold text-slate-800 text-sm mb-1">Belum ada data pengajuan</h3>
+                <h3 className="font-bold text-slate-800 text-sm mb-1">Belum ada riwayat pengajuan</h3>
                 <p className="text-xs text-slate-500 mb-4">
-                  Klik tombol "Ajukan Pengujian Baru" untuk mendaftarkan sampel Anda.
+                  Klik tombol "Ajukan Pengujian Baru" untuk mendaftarkan contoh uji pertama Anda.
                 </p>
               </div>
             ) : (
@@ -618,7 +613,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   const isExpanded = expandedId === sub.id;
                   const stageIdx = TESTING_STAGES_ORDER.indexOf(sub.statusPengujian);
 
-                  // Check 7-calendar-day complaint window from LHU publication
                   const daysSinceLhu = sub.tglTerbitLhu
                     ? (Date.now() - new Date(sub.tglTerbitLhu).getTime()) / 86400000
                     : 0;
@@ -630,7 +624,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       className="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden hover:border-teal-300 transition"
                     >
                       <div className="p-5">
-                        {/* Top Header Row */}
                         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                           <div>
                             <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -638,7 +631,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                 {sub.noLp || 'Menunggu Penerbitan LP'}
                               </span>
                               <span className="text-xs font-semibold text-slate-500">
-                                {sub.kodeOrder} • {new Date(sub.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                {sub.kodeOrder} •{' '}
+                                {new Date(sub.createdAt).toLocaleDateString('id-ID', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
                               </span>
                               {sub.nomorSampel && (
                                 <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
@@ -665,7 +663,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           </div>
                         </div>
 
-                        {/* Parameter Chips */}
                         <div className="flex flex-wrap gap-1.5 mb-4">
                           {sub.parameterLabels.map((lbl) => (
                             <span
@@ -677,7 +674,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           ))}
                         </div>
 
-                        {/* Admin / Rejection Message Box */}
                         {(sub.catatanAdmin || sub.alasanPenolakan) && (
                           <div
                             className={`mb-4 rounded-xl border-l-4 p-3 text-xs ${
@@ -690,9 +686,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           </div>
                         )}
 
-                        {/* Dedicated Dual Box: Left = Billing & Pembayaran PNBP | Right = Dokumen & LHU */}
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 rounded-2xl bg-slate-50 p-4 border border-slate-200/80">
-                          {/* Billing & Payment Track */}
                           <div className="lg:col-span-7 space-y-2.5">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
@@ -713,7 +707,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             {bill && (
                               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 border border-slate-200 text-xs">
                                 <div>
-                                  <span className="text-slate-500 block text-[11px]">Kode Billing SIMPONI (Terbitan #{bill.version}):</span>
+                                  <span className="text-slate-500 block text-[11px]">
+                                    Kode Billing SIMPONI (Terbitan #{bill.version}):
+                                  </span>
                                   <div className="flex items-center gap-2">
                                     <span className="font-mono text-sm font-extrabold text-slate-900 tracking-wider">
                                       {bill.kodeBilling}
@@ -749,7 +745,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               </div>
                             )}
 
-                            {/* Billing Action Buttons */}
                             <div className="flex flex-wrap gap-2 pt-1">
                               {bill?.fileBilling && (
                                 <button
@@ -823,7 +818,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             </div>
                           </div>
 
-                          {/* Right Column: Documents, LHU, Survey & Complaint */}
                           <div className="lg:col-span-5 lg:border-l lg:border-slate-200 lg:pl-4 flex flex-col justify-between space-y-3">
                             <div>
                               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 block mb-2">
@@ -851,7 +845,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               </div>
                             </div>
 
-                            {/* LHU & Survey Gate */}
                             <div className="space-y-2">
                               {sub.statusPengujian === 'Selesai' && (
                                 <>
@@ -905,7 +898,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                   className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:underline cursor-pointer"
                                 >
                                   <History className="h-3.5 w-3.5" />
-                                  {isExpanded ? 'Tutup Timeline & Histori' : `Detail Timeline & Histori (${sub.history.length})`}
+                                  {isExpanded
+                                    ? 'Tutup Timeline & Histori'
+                                    : `Detail Timeline & Histori (${sub.history.length})`}
                                 </button>
 
                                 {sub.statusPengujian === 'Pengajuan Ditinjau' && !sub.noLp && (
@@ -938,7 +933,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         </div>
                       </div>
 
-                      {/* Expandable Visual Stepper & Full Audit Log */}
                       {isExpanded && (
                         <div className="border-t border-slate-200 bg-slate-50/90 px-5 py-4 space-y-4">
                           <div>
@@ -1104,7 +1098,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   [
                     'Login aplikasi BNI Mobile Banking.',
                     'Pilih menu Pembayaran -> Penerimaan Negara.',
-                    'Masukkan 15 digit Kode Billing SIMPONI dari KRYPTON.',
+                    'Masukkan 15 digit Kode Billing SIMPONI.',
                     'Periksa kecocokan nama & nominal tagihan, masukkan MPIN, lalu simpan Bukti Penerimaan Negara (BPN).',
                   ],
                 ],
@@ -1112,8 +1106,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   'Livin’ by Mandiri / BRImo',
                   [
                     'Buka menu Bayar -> Pajak / Penerimaan Negara (MPN G3).',
-                    'Tempelkan 15 digit Kode Billing yang disalin dari dashboard KRYPTON.',
-                    'Konfirmasi rincian tagihan Kementerian Pertanian (BRMP Unggas).',
+                    'Tempelkan 15 digit Kode Billing yang disalin dari dashboard.',
+                    'Konfirmasi rincian tagihan Kementerian Pertanian.',
                     'Selesaikan pembayaran, unduh struk PDF/JPG, lalu unggah pada tombol Upload Bukti Pembayaran.',
                   ],
                 ],
@@ -1123,7 +1117,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     'Masukkan kartu ATM & PIN.',
                     'Pilih Transaksi Lainnya -> Pembayaran -> Pajak / Penerimaan Negara (MPN).',
                     'Ketik 15 digit Kode Billing resmi laboratorium.',
-                    'Simpan foto struk ATM yang mencantumkan NTPN dan unggah ke KRYPTON.',
+                    'Simpan foto struk ATM yang mencantumkan NTPN dan unggah ke portal.',
                   ],
                 ],
               ].map(([bank, steps]) => (
@@ -1234,14 +1228,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         )}
       </main>
 
-      {/* 1. New Submission Wizard Modal */}
+      {/* Modals */}
       {showNewModal && (
         <NewSubmissionModal
           user={user}
+          siteConfig={siteConfig}
+          assets={assets}
           existingCount={submissions.length}
           initialParamCodes={pendingInitParams?.codes}
           initialSampleCount={pendingInitParams?.qty}
           cloneSource={cloneSource}
+          onPreviewFile={onPreviewFile}
           onClose={() => {
             setShowNewModal(false);
             setCloneSource(null);
@@ -1257,7 +1254,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         />
       )}
 
-      {/* 2. Upload Payment Proof Modal */}
       {paySub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs">
@@ -1366,7 +1362,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         </div>
       )}
 
-      {/* 3. Request Re-Billing Modal */}
       {rebillSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-xs">
@@ -1407,7 +1402,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         </div>
       )}
 
-      {/* 4. Integrated IKM Survey Modal (Unlocks LHU PDF immediately!) */}
       {surveySub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-3 sm:p-5 backdrop-blur-xs">
           <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-200 text-xs">
@@ -1465,20 +1459,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   rows={2}
                   value={ikmSaran}
                   onChange={(e) => setIkmSaran(e.target.value)}
-                  placeholder="Tuliskan masukan Anda untuk Laboratorium Pelayanan Kimia BRMP Unggas..."
+                  placeholder={`Tuliskan masukan Anda untuk ${siteConfig.labName}...`}
                   className="w-full rounded-xl border border-slate-300 p-3"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                <a
-                  href="https://forms.gle/3unCbFkn76CGYNcp7"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] font-semibold text-teal-700 hover:underline"
-                >
-                  Opsional: Buka juga Google Form IKM Balai ↗
-                </a>
+                {siteConfig.googleFormIkmUrl ? (
+                  <a
+                    href={siteConfig.googleFormIkmUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-semibold text-teal-700 hover:underline"
+                  >
+                    Opsional: Buka juga Google Form IKM Balai ↗
+                  </a>
+                ) : (
+                  <span />
+                )}
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -1500,7 +1498,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         </div>
       )}
 
-      {/* 5. Official F 7.9 Complaint Modal */}
       {compSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-3 sm:p-5 backdrop-blur-xs">
           <div className="flex max-h-[93vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-200 text-xs">
@@ -1534,9 +1531,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       <input
                         type="text"
                         value={compManajemen[k as keyof typeof compManajemen]}
-                        onChange={(e) =>
-                          setCompManajemen({ ...compManajemen, [k]: e.target.value })
-                        }
+                        onChange={(e) => setCompManajemen({ ...compManajemen, [k]: e.target.value })}
                         placeholder="Kosongkan bila sesuai..."
                         className="w-full rounded-lg border border-slate-300 px-3 py-1.5"
                       />
@@ -1616,7 +1611,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         </div>
       )}
 
-      {/* 6. WhatsApp Follow-Up Confirmation Modal after F 7.9 Submission */}
       {submittedWaModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl border border-slate-200 text-xs space-y-4">

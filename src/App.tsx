@@ -1,11 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Info, Loader2, AlertCircle } from 'lucide-react';
-import type { ComplaintF79, StoredFileMeta, Submission, UserAccount } from './types';
+import { CheckCircle2, Info, Loader2, AlertCircle, X, Download } from 'lucide-react';
+import type {
+  ComplaintF79,
+  ResolvedAssetUrls,
+  SiteConfig,
+  StoredFileMeta,
+  Submission,
+  UserAccount,
+} from './types';
 import {
+  DEFAULT_ASSET_URLS,
   type KryptonDatabaseState,
+  exportFullBackupJson,
   getSavedSessionUserId,
+  importFullBackupJson,
   loadDatabaseState,
-  resetDemoDatabase,
+  resolveSiteAssetUrls,
   saveDatabaseState,
   setSavedSessionUserId,
   subscribeDbChanges,
@@ -27,12 +37,18 @@ interface ToastItem {
 
 export const App: React.FC = () => {
   const [db, setDb] = useState<KryptonDatabaseState | null>(null);
+  const [assets, setAssets] = useState<ResolvedAssetUrls>(DEFAULT_ASSET_URLS);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => getSavedSessionUserId());
   const [route, setRoute] = useState<ViewRoute>(() => (getSavedSessionUserId() ? 'portal' : 'landing'));
   const [pendingInitParams, setPendingInitParams] = useState<{ codes: string[]; qty: number } | null>(null);
 
   // Global Document & File Viewers
   const [previewFile, setPreviewFile] = useState<{ file: StoredFileMeta; title?: string } | null>(null);
+  const [staticUrlPreview, setStaticUrlPreview] = useState<{
+    url: string;
+    title: string;
+    kind: 'image' | 'pdf';
+  } | null>(null);
   const [officialDoc, setOfficialDoc] = useState<OfficialDocMode | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -44,8 +60,11 @@ export const App: React.FC = () => {
     }, 4200);
   }, []);
 
-  const refreshFromStorage = useCallback(() => {
-    loadDatabaseState().then((loaded) => setDb(loaded));
+  const refreshFromStorage = useCallback(async () => {
+    const loaded = await loadDatabaseState();
+    const resolved = await resolveSiteAssetUrls(loaded.siteConfig);
+    setDb(loaded);
+    setAssets(resolved);
   }, []);
 
   useEffect(() => {
@@ -60,7 +79,7 @@ export const App: React.FC = () => {
     return (
       <div className="min-h-screen bg-teal-900 flex flex-col items-center justify-center text-white gap-3">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-300" />
-        <div className="text-sm font-bold tracking-wide">Memuat Sistem Laboratorium KRYPTON BRMP...</div>
+        <div className="text-sm font-bold tracking-wide">Memuat Sistem Pelayanan Laboratorium...</div>
       </div>
     );
   }
@@ -70,6 +89,8 @@ export const App: React.FC = () => {
 
   const commitDb = async (next: KryptonDatabaseState) => {
     setDb(next);
+    const resolved = await resolveSiteAssetUrls(next.siteConfig);
+    setAssets(resolved);
     await saveDatabaseState(next);
   };
 
@@ -146,28 +167,57 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleDeleteCustomerUser = async (userId: string) => {
+    await commitDb({
+      ...db,
+      users: db.users.filter((u) => u.id !== userId),
+    });
+    notify('Akun pelanggan berhasil dihapus.', 'info');
+  };
+
+  const handleUpdateSiteConfig = async (nextConfig: SiteConfig) => {
+    await commitDb({
+      ...db,
+      siteConfig: nextConfig,
+    });
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      const json = await exportFullBackupJson(db);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_${db.siteConfig.appName}_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify('Backup penuh (database + gambar + dokumen) berhasil diunduh!', 'success');
+    } catch {
+      notify('Gagal mengekspor file backup.', 'error');
+    }
+  };
+
+  const handleImportBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      const restored = await importFullBackupJson(text);
+      const resolved = await resolveSiteAssetUrls(restored.siteConfig);
+      setDb(restored);
+      setAssets(resolved);
+      notify('Seluruh data, gambar, dan dokumen berhasil dipulihkan!', 'success');
+    } catch {
+      notify('File backup tidak valid atau rusak.', 'error');
+    }
+  };
+
   const handleStartSubmissionFromLanding = (codes: string[], qty: number) => {
     setPendingInitParams({ codes, qty });
     if (currentUser && currentUser.role === 'pelanggan') {
       setRoute('portal');
     } else {
       setRoute('login');
-      notify('Silakan masuk sebagai Pelanggan untuk melanjutkan pengajuan dengan parameter pilihan Anda.', 'info');
-    }
-  };
-
-  const switchRoleForDemo = (targetRole: 'admin' | 'pelanggan') => {
-    const target = db.users.find((u) => u.role === targetRole);
-    if (target) {
-      setCurrentUserId(target.id);
-      setSavedSessionUserId(target.id);
-      setRoute('portal');
-      notify(
-        targetRole === 'admin'
-          ? 'Beralih ke Portal Admin & Bendahara Lab BRMP'
-          : `Beralih ke Portal Pelanggan (${target.namaLengkap})`,
-        'info'
-      );
+      notify('Silakan masuk atau daftar sebagai Pelanggan untuk melanjutkan pengajuan.', 'info');
     }
   };
 
@@ -177,6 +227,9 @@ export const App: React.FC = () => {
         <LandingPage
           submissions={db.submissions}
           currentUser={currentUser}
+          siteConfig={db.siteConfig}
+          assets={assets}
+          onPreviewFile={(file, title) => setPreviewFile({ file, title })}
           onNavigateAuth={(mode) => setRoute(mode)}
           onOpenDashboard={() => setRoute('portal')}
           onStartSubmissionWithParams={handleStartSubmissionFromLanding}
@@ -187,6 +240,8 @@ export const App: React.FC = () => {
         <AuthPages
           initialMode={route}
           users={db.users}
+          siteConfig={db.siteConfig}
+          assets={assets}
           onLoginSuccess={handleLoginSuccess}
           onRegisterUser={handleRegisterUser}
           onBackHome={() => setRoute('landing')}
@@ -196,6 +251,8 @@ export const App: React.FC = () => {
       {route === 'portal' && currentUser?.role === 'pelanggan' && (
         <CustomerPortal
           user={currentUser}
+          siteConfig={db.siteConfig}
+          assets={assets}
           submissions={db.submissions}
           complaints={db.complaints}
           pendingInitParams={pendingInitParams}
@@ -206,7 +263,6 @@ export const App: React.FC = () => {
           onUpdateUserProfile={handleUpdateUserProfile}
           onPreviewFile={(file, title) => setPreviewFile({ file, title })}
           onOpenOfficialDoc={(doc) => setOfficialDoc(doc)}
-          onSwitchToAdminDemo={() => switchRoleForDemo('admin')}
           onBackLanding={() => setRoute('landing')}
           onLogout={handleLogout}
           onNotify={notify}
@@ -219,17 +275,19 @@ export const App: React.FC = () => {
           users={db.users}
           submissions={db.submissions}
           complaints={db.complaints}
+          siteConfig={db.siteConfig}
+          assets={assets}
+          onUpdateSiteConfig={handleUpdateSiteConfig}
+          onUpdateAdminAccount={handleUpdateUserProfile}
+          onDeleteCustomerUser={handleDeleteCustomerUser}
           onUpdateSubmission={handleUpdateSubmission}
           onDeleteSubmission={handleDeleteSubmission}
           onUpdateComplaint={handleUpdateComplaint}
-          onResetDemoData={async () => {
-            const reset = await resetDemoDatabase();
-            setDb(reset);
-            notify('Basis data berhasil dikembalikan ke data awal BRMP.', 'info');
-          }}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
           onPreviewFile={(file, title) => setPreviewFile({ file, title })}
+          onPreviewUrl={(url, title, kind) => setStaticUrlPreview({ url, title, kind })}
           onOpenOfficialDoc={(doc) => setOfficialDoc(doc)}
-          onSwitchToCustomerDemo={() => switchRoleForDemo('pelanggan')}
           onBackLanding={() => setRoute('landing')}
           onLogout={handleLogout}
           onNotify={notify}
@@ -240,22 +298,68 @@ export const App: React.FC = () => {
         <AuthPages
           initialMode="login"
           users={db.users}
+          siteConfig={db.siteConfig}
+          assets={assets}
           onLoginSuccess={handleLoginSuccess}
           onRegisterUser={handleRegisterUser}
           onBackHome={() => setRoute('landing')}
         />
       )}
 
-      {/* Global File Previewer (PDF & Images) */}
+      {/* Global File Previewer for Uploaded IndexedDB/Cloud Files */}
       <FilePreviewModal
         file={previewFile?.file || null}
         title={previewFile?.title}
         onClose={() => setPreviewFile(null)}
       />
 
-      {/* Global Official Printable Documents (Invoice, F 7.1, Surat, F 7.9) */}
+      {/* Global Previewer for Default Static Assets */}
+      {staticUrlPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+              <h3 className="text-sm font-bold text-slate-800">{staticUrlPreview.title}</h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={staticUrlPreview.url}
+                  download
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                >
+                  <Download className="h-3.5 w-3.5" /> Unduh
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setStaticUrlPreview(null)}
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center min-h-[55vh]">
+              {staticUrlPreview.kind === 'image' ? (
+                <img
+                  src={staticUrlPreview.url}
+                  alt={staticUrlPreview.title}
+                  className="max-h-[72vh] object-contain rounded-xl bg-white shadow-md"
+                />
+              ) : (
+                <iframe
+                  src={staticUrlPreview.url}
+                  title={staticUrlPreview.title}
+                  className="h-[72vh] w-full rounded-xl border border-slate-300 bg-white"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Official Printable Documents */}
       <OfficialDocumentsModal
         doc={officialDoc}
+        siteConfig={db.siteConfig}
+        assets={assets}
         onClose={() => setOfficialDoc(null)}
         onCopyText={(text, label) => {
           navigator.clipboard?.writeText(text);

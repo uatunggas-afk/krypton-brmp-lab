@@ -7,20 +7,19 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  FlaskConical,
   KeyRound,
   Mail,
   MapPin,
   Phone,
-  ShieldCheck,
-  Sparkles,
   User,
 } from 'lucide-react';
-import type { UserAccount } from '../types';
+import type { ResolvedAssetUrls, SiteConfig, UserAccount } from '../types';
 
 interface AuthPagesProps {
   initialMode: 'login' | 'register';
   users: UserAccount[];
+  siteConfig: SiteConfig;
+  assets: ResolvedAssetUrls;
   onLoginSuccess: (user: UserAccount) => void;
   onRegisterUser: (newUser: Omit<UserAccount, 'id' | 'createdAt' | 'role'>) => void;
   onBackHome: () => void;
@@ -29,6 +28,8 @@ interface AuthPagesProps {
 export const AuthPages: React.FC<AuthPagesProps> = ({
   initialMode,
   users,
+  siteConfig,
+  assets,
   onLoginSuccess,
   onRegisterUser,
   onBackHome,
@@ -74,15 +75,10 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
         acc.password === loginPassword
     );
     if (!u) {
-      setError('Username atau Password tidak sesuai. Gunakan tombol Akses Cepat Demo di bawah untuk mencoba instan.');
+      setError('Username atau Password salah. Jika belum memiliki akun pelanggan, silakan pilih tab Daftar Pelanggan Baru.');
       return;
     }
     onLoginSuccess(u);
-  };
-
-  const handleQuickDemo = (username: string) => {
-    const u = users.find((acc) => acc.username === username);
-    if (u) onLoginSuccess(u);
   };
 
   const handleRegister = (e: React.FormEvent) => {
@@ -127,26 +123,26 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
             </button>
 
             <div className="flex items-center gap-3 mb-5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-xs">
-                <FlaskConical className="h-6 w-6 text-emerald-300" />
-              </div>
+              <img
+                src={assets.logo}
+                alt="Logo"
+                className="h-12 w-12 rounded-2xl bg-white p-1.5 object-contain shadow-xs"
+              />
               <div>
-                <h1 className="text-2xl font-extrabold tracking-wide">KRYPTON</h1>
-                <p className="text-xs text-teal-200">BRMP Unggas & Aneka Ternak</p>
+                <h1 className="text-2xl font-extrabold tracking-wide">{siteConfig.appName}</h1>
+                <p className="text-xs text-teal-200">{siteConfig.labName}</p>
               </div>
             </div>
 
-            <h2 className="text-lg font-bold leading-snug mb-3">
-              Konektivitas Registrasi, Informasi & Pelaporan Laboratorium Terpadu Online
-            </h2>
+            <h2 className="text-lg font-bold leading-snug mb-3">{siteConfig.appSubtitle}</h2>
             <p className="text-xs text-teal-100/85 leading-relaxed mb-6">
-              Kelola permohonan pengujian sampel, kontrak digital F 7.1, tagihan Billing PNBP SIMPONI, hingga pengunduhan LHU PDF terakreditasi KAN LP-347-IDN.
+              Kelola permohonan pengujian sampel, kontrak digital F 7.1, tagihan Billing PNBP SIMPONI, hingga pengunduhan LHU PDF terakreditasi KAN {siteConfig.accreditationNumber}.
             </p>
 
             <div className="space-y-2.5 text-xs">
               {[
-                'Kalkulasi Tarif Otomatis PP No. 28 Tahun 2023',
-                'Upload & Unduh Billing Resmi SIMPONI (7 Hari)',
+                'Kalkulasi Tarif Resmi PP No. 28 Tahun 2023',
+                'Penerbitan & Unduh Billing SIMPONI (7 Hari)',
                 'Tracking 6 Tahapan Sampel & SLA 14 Hari Kerja',
                 'Survei Kepuasan (IKM), Unduh LHU & Form F 7.9',
               ].map((feat) => (
@@ -159,7 +155,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
           </div>
 
           <div className="mt-8 pt-4 border-t border-white/15 text-[11px] text-teal-300">
-            © {new Date().getFullYear()} Laboratorium Pelayanan Kimia BRMP Unggas
+            © {new Date().getFullYear()} {siteConfig.institutionName}
           </div>
         </div>
 
@@ -200,9 +196,9 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
 
           {mode === 'login' ? (
             <div>
-              <h3 className="text-xl font-extrabold text-slate-900 mb-1">Selamat Datang Kembali</h3>
-              <p className="text-xs text-slate-500 mb-5">
-                Masuk menggunakan akun Pelanggan atau Admin / Bendahara Laboratorium.
+              <h3 className="text-xl font-extrabold text-slate-900 mb-1">Masuk ke Portal Layanan</h3>
+              <p className="text-xs text-slate-500 mb-6">
+                Silakan masuk menggunakan username atau email akun Anda yang terdaftar.
               </p>
 
               <form onSubmit={handleLogin} className="space-y-4">
@@ -217,7 +213,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                       required
                       value={loginUsername}
                       onChange={(e) => setLoginUsername(e.target.value)}
-                      placeholder="Masukkan username (misal: pelanggan atau admin)"
+                      placeholder="Masukkan username atau email"
                       className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </div>
@@ -249,44 +245,23 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                   type="submit"
                   className="w-full rounded-xl bg-teal-700 py-3 text-sm font-bold text-white shadow-md hover:bg-teal-800 transition cursor-pointer"
                 >
-                  Masuk ke Portal KRYPTON
+                  Masuk Sekarang
                 </button>
               </form>
 
-              {/* 1-Click Demo Switcher for Online Reviewers & Testing */}
-              <div className="mt-7 rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 mb-2.5">
-                  <Sparkles className="h-4 w-4 text-teal-700" />
-                  Akses Cepat Akun Demo (1-Klik Tanpa Ketik Password)
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemo('pelanggan')}
-                    className="rounded-xl border border-teal-300 bg-white p-3 text-left hover:border-teal-600 hover:shadow-xs transition cursor-pointer"
-                  >
-                    <div className="text-xs font-extrabold text-teal-800">Portal Pelanggan (IPB)</div>
-                    <div className="text-[11px] text-slate-600">Dr. Budi Santoso • @pelanggan</div>
-                    <div className="mt-1 text-[10px] text-emerald-700 font-semibold">
-                      3 Pengajuan (Billing Aktif, LHU Siap, Baru)
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemo('admin')}
-                    className="rounded-xl border border-slate-300 bg-slate-900 p-3 text-left text-white hover:bg-slate-800 transition cursor-pointer"
-                  >
-                    <div className="text-xs font-extrabold text-emerald-300 flex items-center gap-1">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Portal Admin & Bendahara
-                    </div>
-                    <div className="text-[11px] text-slate-300">Pengelola Lab BRMP • @admin</div>
-                    <div className="mt-1 text-[10px] text-amber-300 font-semibold">
-                      Upload Billing, Verifikasi Bayar, LP & LHU
-                    </div>
-                  </button>
-                </div>
-              </div>
+              <p className="mt-6 text-center text-xs text-slate-500">
+                Belum punya akun pelanggan?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register');
+                    setError(null);
+                  }}
+                  className="font-bold text-teal-700 hover:underline cursor-pointer"
+                >
+                  Daftar akun baru di sini
+                </button>
+              </p>
             </div>
           ) : (
             <div>
@@ -311,7 +286,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                       required
                       value={namaLengkap}
                       onChange={(e) => setNamaLengkap(e.target.value)}
-                      placeholder="Contoh: Dr. Ir. Ahmad Fauzi, M.Si."
+                      placeholder="Masukkan nama lengkap beserta gelar"
                       className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-xs focus:border-teal-600 focus:outline-none"
                     />
                   </div>
@@ -341,7 +316,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                       required
                       value={pekerjaan}
                       onChange={(e) => setPekerjaan(e.target.value)}
-                      placeholder="Dosen / Peneliti / Mahasiswa / QA"
+                      placeholder="Dosen / Peneliti / Mahasiswa / Swasta"
                       className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-xs focus:border-teal-600 focus:outline-none"
                     />
                   </div>
@@ -356,7 +331,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nama@instansi.ac.id"
+                      placeholder="nama@email.com"
                       className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-xs focus:border-teal-600 focus:outline-none"
                     />
                   </div>
@@ -401,7 +376,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                       required
                       value={regUsername}
                       onChange={(e) => setRegUsername(e.target.value.replace(/\s+/g, ''))}
-                      placeholder="Contoh: ahmadfauzi"
+                      placeholder="Buat username tanpa spasi"
                       className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3 text-xs focus:border-teal-600 focus:outline-none"
                     />
                   </div>

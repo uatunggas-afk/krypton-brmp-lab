@@ -1,4 +1,4 @@
-# KRYPTON v4 Online — Sistem Pengujian Laboratorium BRMP Unggas
+# KRYPTON — Sistem Pengujian Laboratorium BRMP Unggas (Siap Online)
 
 **Konektivitas Registrasi, Informasi & Pelaporan Laboratorium Terpadu Online**  
 *Laboratorium Pelayanan Kimia — Balai Perakitan dan Pengujian Unggas dan Aneka Ternak (BRMP Unggas)*  
@@ -6,72 +6,41 @@ Terakreditasi KAN SNI ISO/IEC 17025:2017 (**LP-347-IDN**) • Dasar Tarif Resmi:
 
 ---
 
-## Penyempurnaan Fitur Dibanding Versi Sebelumnya (PHP v3)
+## Fitur Utama
 
-1. **Alur & Upload Billing PNBP SIMPONI yang Disempurnakan Total**
-   - **Tenggat 7 Hari Akurat**: Masa berlaku 7 hari baru dihitung sejak Bendahara/Admin menerbitkan Billing resmi (bukan sejak pelanggan mengisi form awal).
-   - **Multi-Format Upload & Generator PDF Otomatis**: Admin/Bendahara dapat mengunggah cetakan SIMPONI berformat **PDF, PNG, JPG, maupun JPEG** atau men-generate **PDF Surat Tagihan Billing SIMPONI** otomatis cukup dengan memasukkan **15 Digit Kode Billing**.
-   - **Re-Billing 1-Klik (`Ajukan Billing Baru`)**: Jika tagihan kedaluwarsa (>7 hari), pelanggan tidak lagi terkunci; tersedia tombol pengajuan penerbitan ulang billing yang langsung masuk ke antrean Bendahara dengan riwayat versi (`Terbitan #1, #2, dst.`).
-   - **Verifikasi Pembayaran Berdampingan & E-Kwitansi**: Pelanggan mengunggah struk bayar beserta kanal bank & kode **NTPN**; Bendahara memeriksa bukti secara langsung di browser dan menerbitkan **Kwitansi / Bukti Lunas PNBP** resmi siap cetak.
+1. **Manajer Aset, Gambar Header & Dokumen ala cPanel (`Admin → Manajer Aset & Website`)**
+   - Ubah langsung dari browser tanpa edit kode: **Logo Utama**, **Gambar Background Header/Hero**, **Foto Kartu Laboratorium**, **Sertifikat & Lampiran Akreditasi**, **Struktur Organisasi**, **Poster Pengumuman/IKM** (dengan sakelar *Popup Otomatis Aktif/Nonaktif*), **Buku Panduan PDF**, dan **Template Surat Permohonan**.
+   - Unggah **Dokumen Publik Tambahan** (SOP, Brosur Tarif, Pengumuman PDF/Gambar) yang otomatis muncul di bagian unduhan halaman depan.
+   - Ubah teks judul header, nama instansi, nama Manajer Teknis penandatangan Kontrak F 7.1, nomor WhatsApp layanan, email, jam operasional, dan peta lokasi.
+   - Tersedia juga fitur **Backup & Restore Penuh (.JSON)** untuk seluruh database beserta gambar dan dokumen.
 
-2. **Workflow Pengujian 6-Tahap Terstandar ISO/IEC 17025 + SLA 14 Hari Kerja**
-   - Standarisasi penomoran **Nomor Penerimaan (`LP001/XII/2026`)** otomatis berangka Romawi bulan saat sampel fisik diterima, diikuti tahapan:
-     `1. Pengajuan Ditinjau` → `2. Sampel Diterima (LP Terbit)` → `3. Preparasi` → `4. Analisis` → `5. Validasi Manajer Teknis` → `6. Selesai (LHU Terbit)`.
-   - Kalkulasi otomatis target penyelesaian **14 Hari Kerja (Senin–Jumat)** serta log audit perubahan status lengkap.
+2. **Upload & Manajemen Billing PNBP SIMPONI**
+   - Masa aktif 7 hari baru berjalan saat Bendahara menerbitkan Kode & Dokumen Billing resmi (mendukung unggah **PDF, PNG, JPG, JPEG** maupun buat PDF SIMPONI otomatis).
+   - Fitur **Ajukan Billing Baru** bagi pelanggan apabila masa aktif 7 hari habis, serta verifikasi bukti bayar & cetak **Kwitansi Lunas PNBP**.
 
-3. **Survei Kepuasan Masyarakat (IKM) Terintegrasi & Pembuka Otomatis LHU PDF**
-   - Memperbaiki kendala penguncian LHU pada versi lama: pelanggan mengisi **9 Unsur IKM** langsung di dalam portal, skor IKM langsung terekap di dashboard Admin, dan tombol **Unduh LHU PDF Resmi** terbuka seketika.
+3. **Workflow Pengujian 6-Tahap ISO/IEC 17025 + SLA 14 Hari Kerja**
+   - Penerbitan otomatis **Nomor Penerimaan (`LP001/XII/2026`)**, tanda tangan digital **Kontrak F 7.1**, **Survei IKM 9 Unsur** pembuka **LHU PDF Resmi**, serta **Form Pengaduan F 7.9** terintegrasi WhatsApp.
 
-4. **Dokumen Resmi Siap Cetak / PDF & Pengaduan F 7.9 Terintegrasi**
-   - Pratinjau & cetak A4 untuk **Surat Permohonan**, **Kaji Ulang Tender & Kontrak (`F 7.1`)** dengan tanda tangan digital canvas, **Invoice / Kwitansi Billing**, serta **Form Pengaduan Pelanggan (`F 7.9`)** yang langsung terhubung ke Kotak Masuk Admin dan WhatsApp Layanan Lab.
-
-5. **Pelacakan Publik Tanpa Login & Simulator Tarif PP No. 28 Tahun 2023**
-   - Pelanggan dapat melacak progres sampel menggunakan **No. LP / Kode Order** langsung dari halaman depan, serta menyimulasikan biaya 31 parameter uji lengkap dengan aturan prasyarat kimia otomatis (`Ca/P/Mg/K/Na → Abu`, `Selulosa → SDA`, `Lignin → SDA + Selulosa`, `Hemiselulosa → SDA + SDN`, `BETN/TDN → Proksimat Lengkap`).
+4. **Kalkulator Simulasi Biaya Murni Pilihan Pengguna & Pelacakan Publik**
+   - Seluruh parameter pada kalkulator simulasi dimulai dalam keadaan kosong (tidak tercentang) sehingga pelanggan bebas memilih parameter sendiri dengan validasi prasyarat kimia otomatis.
 
 ---
 
-## Akun Demo Bawaan
+## Akun Administrator Awal
 
-| Peran | Username | Password | Keterangan |
-| :--- | :--- | :--- | :--- |
-| **Pelanggan** | `pelanggan` | `password123` | Dr. Budi Santoso, S.Pt., M.Si. (Fapet IPB) — tersedia juga tombol 1-klik di halaman Login |
-| **Pelanggan Industri** | `pakanjaya` | `password123` | Ir. Siti Rahmawati (PT Pakan Unggas Nusantara) |
-| **Admin & Bendahara** | `admin` | `password123` | Pengelola Layanan & Bendahara Penerimaan Lab Kimia BRMP Unggas |
+- **Username:** `admin`
+- **Password:** `admin123`  
+*(Segera ubah username dan password melalui menu **Admin → Pelanggan & Akun Admin** setelah login pertama).*
+- **Pelanggan:** Mendaftar akun secara mandiri melalui menu **Daftar Pelanggan** di halaman utama.
 
 ---
 
-## Cara Menjalankan Lokal
+## Cara Menjalankan & Deploy Online
 
 ```bash
 npm install
 npm run dev
+npm run build
 ```
 
----
-
-## Cara Online-kan Aplikasi via Vercel atau GitHub
-
-### Opsi 1 — Deploy ke Vercel (Direkomendasikan, < 1 Menit)
-1. Push folder proyek ini ke repositori GitHub Anda:
-   ```bash
-   git remote add origin https://github.com/USERNAME_ANDA/krypton-brmp-lab.git
-   git push -u origin main
-   ```
-2. Buka [https://vercel.com/new](https://vercel.com/new), pilih repositori **`krypton-brmp-lab`**, lalu klik **Deploy** (konfigurasi `vercel.json` dan Vite sudah otomatis terdeteksi).
-3. Atau gunakan Vercel CLI langsung dari terminal:
-   ```bash
-   npx vercel --prod
-   ```
-
-### Opsi 2 — Deploy Gratis via GitHub Pages (Otomatis dengan GitHub Actions)
-Proyek ini sudah dilengkapi workflow `.github/workflows/deploy-pages.yml`:
-1. Push kode ke branch `main` di GitHub.
-2. Pada repositori GitHub Anda, buka **Settings → Pages → Build and deployment → Source**, lalu pilih **GitHub Actions**.
-3. Setiap kali Anda melakukan `git push`, aplikasi otomatis ter-deploy online di `https://USERNAME_ANDA.github.io/krypton-brmp-lab/`.
-
-### Opsional — Sinkronisasi Database Cloud Multi-Perangkat (Supabase)
-Secara bawaan, aplikasi langsung berjalan 100% online menggunakan penyimpanan persisten **IndexedDB + Real-Time Cross-Tab Sync** (tanpa perlu setup server). Untuk menghubungkan database terpusat lintas perangkat:
-1. Buat proyek gratis di [https://supabase.com](https://supabase.com) dan jalankan skrip [`supabase/schema.sql`](./supabase/schema.sql) di SQL Editor.
-2. Tambahkan Environment Variables berikut di pengaturan proyek Vercel:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
+Proyek ini sudah dilengkapi `vercel.json` untuk **Vercel** dan `.github/workflows/deploy-pages.yml` untuk **GitHub Pages**, serta `supabase/schema.sql` apabila ingin menghubungkan database cloud lintas perangkat.

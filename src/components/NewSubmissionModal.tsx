@@ -12,7 +12,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import type { StoredFileMeta, Submission, UserAccount } from '../types';
+import type { ResolvedAssetUrls, SiteConfig, StoredFileMeta, Submission, UserAccount } from '../types';
 import {
   F71_GRID_CODES,
   KONTRAK_F71_GRID,
@@ -31,20 +31,26 @@ import { generateSimpleOfficialPdfDataUrl } from '../lib/pdfGenerator';
 
 interface NewSubmissionModalProps {
   user: UserAccount;
+  siteConfig: SiteConfig;
+  assets: ResolvedAssetUrls;
   existingCount: number;
   initialParamCodes?: string[];
   initialSampleCount?: number;
   cloneSource?: Submission | null;
+  onPreviewFile: (file: StoredFileMeta, title?: string) => void;
   onClose: () => void;
   onSubmitNew: (newSubmission: Submission) => void;
 }
 
 export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   user,
+  siteConfig,
+  assets,
   existingCount,
   initialParamCodes,
   initialSampleCount,
   cloneSource,
+  onPreviewFile,
   onClose,
   onSubmitNew,
 }) => {
@@ -69,13 +75,13 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   const [beratSatuan, setBeratSatuan] = useState<'gram' | 'kg' | 'ml' | 'liter'>('gram');
   const [catatanPemohon, setCatatanPemohon] = useState(cloneSource?.catatanPemohon || '');
 
-  // Step 2 Fields
+  // Step 2 Fields: starts UNCHECKED ([]) unless explicitly passed from simulator or cloned!
   const [selectedCodes, setSelectedCodes] = useState<string[]>(
-    cloneSource?.selectedParamCodes || initialParamCodes || ['Air', 'PK', 'LK', 'SK', 'Abu']
+    cloneSource?.selectedParamCodes || initialParamCodes || []
   );
   const [depNotice, setDepNotice] = useState<string | null>(null);
 
-  // Step 3 Fields: Surat Permohonan (upload file OR auto-digital letter) + F 7.1 Contract Signature
+  // Step 3 Fields
   const [suratMode, setSuratMode] = useState<'digital' | 'upload'>('digital');
   const [uploadedSuratFile, setUploadedSuratFile] = useState<File | null>(null);
   const [tandaTanganKontrak, setTandaTanganKontrak] = useState('');
@@ -122,7 +128,9 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   const handleSelectGroup = (accredited: boolean, check: boolean) => {
     const groupCodes = TEST_PARAMETERS.filter((p) => p.accredited === accredited).map((p) => p.code);
     if (check) {
-      let next = Array.from(new Set([...selectedCodes, ...groupCodes.filter((c) => c !== 'BETN/TDN')]));
+      const next = Array.from(
+        new Set([...selectedCodes, ...groupCodes.filter((c) => c !== 'BETN/TDN')])
+      );
       if (!accredited && canSelectBetn(next, liquid)) {
         next.push('BETN/TDN');
       }
@@ -184,10 +192,10 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
       } else {
         const autoPdf = generateSimpleOfficialPdfDataUrl(
           'SURAT PERMOHONAN PENGUJIAN SAMPEL LABORATORIUM',
-          `${namaInstansi} -> Laboratorium Pelayanan Kimia BRMP Unggas`,
+          `${namaInstansi} -> ${siteConfig.labName}`,
           [
             `Tanggal Surat   : ${new Date().toLocaleDateString('id-ID')}`,
-            'Kepada Yth.     : Kepala Balai Perakitan dan Pengujian Unggas dan Aneka Ternak di Bogor',
+            `Kepada Yth.     : Kepala ${siteConfig.institutionName}`,
             '',
             '## IDENTITAS PEMOHON',
             `Nama Pemohon    : ${namaPemohon}`,
@@ -202,7 +210,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
             `Parameter Uji   : ${calc.labels.join(', ')}`,
             `Estimasi Biaya  : ${formatRupiah(calc.grandTotal)} (PP No. 28 Tahun 2023)`,
             '',
-            `Disahkan secara digital melalui KRYPTON oleh: ${namaPemohon}`,
+            `Disahkan secara digital melalui ${siteConfig.appName} oleh: ${namaPemohon}`,
           ]
         );
         const safeName = namaPemohon.replace(/[^A-Za-z0-9]/g, '_');
@@ -247,7 +255,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
           ketersediaanBahanKimia: true,
           kesanggupan14HariKerja: true,
           keabsahanMetodeUji: true,
-          manajerTeknis: 'Devi Alfionita, S.Si',
+          manajerTeknis: siteConfig.manajerTeknis,
           catatanKontrak:
             catatanKontrak.trim() ||
             (otherParamsForF71.length > 0 ? `Parameter lainnya: ${otherParamsForF71.join(', ')}` : ''),
@@ -288,7 +296,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-3 sm:p-5 backdrop-blur-xs">
       <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-200">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 bg-teal-800 px-6 py-4 text-white">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
@@ -296,7 +303,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
               Formulir Pengajuan Pengujian Laboratorium
             </h2>
             <p className="text-xs text-teal-100">
-              Laboratorium Pelayanan Kimia BRMP Unggas • Standar SNI ISO/IEC 17025:2017
+              {siteConfig.labName} • Standar SNI ISO/IEC 17025:2017 ({siteConfig.accreditationNumber})
             </p>
           </div>
           <button
@@ -308,7 +315,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
           </button>
         </div>
 
-        {/* 3-Step Wizard Progress */}
         <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 px-6 py-3 gap-2">
           {[
             [1, '1. Identitas & Sampel'],
@@ -342,7 +348,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
           })}
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6">
           {errorMsg && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-700">
@@ -512,7 +517,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
 
           {step === 2 && (
             <div className="space-y-5 text-xs">
-              {/* Quick Presets */}
               <div className="flex flex-wrap gap-2">
                 {PARAMETER_PRESETS.map((pr) => (
                   <button
@@ -520,7 +524,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                     type="button"
                     onClick={() => {
                       setSelectedCodes(pr.codes);
-                      setDepNotice(`Paket "${pr.label}" diterapkan.`);
+                      setDepNotice(`Paket "${pr.label}" dipilih.`);
                     }}
                     className="rounded-full border border-teal-300 bg-teal-50 px-3.5 py-1.5 font-semibold text-teal-900 hover:bg-teal-100 cursor-pointer"
                   >
@@ -538,7 +542,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                 </div>
               )}
 
-              {/* Accredited Parameters */}
               <div className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h4 className="font-bold text-teal-800 text-sm">
@@ -592,7 +595,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                 </div>
               </div>
 
-              {/* Non-Accredited Parameters */}
               <div className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h4 className="font-bold text-slate-800 text-sm">
@@ -646,7 +648,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                           )}
                           {p.specialBetnRule && (
                             <div className="text-[10px] text-amber-700">
-                              {locked ? ' terkunci: butuh Air, PK, LK, EK, SK, Abu' : '✓ Prasyarat Proksimat terpenuhi'}
+                              {locked ? 'Terkunci: butuh Air, PK, LK, EK, SK, Abu' : '✓ Prasyarat Proksimat terpenuhi'}
                             </div>
                           )}
                         </div>
@@ -656,7 +658,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                 </div>
               </div>
 
-              {/* Tariff Summary Banner */}
               <div className="rounded-2xl border border-teal-300 bg-teal-50/70 p-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="font-bold text-teal-950 text-sm">
@@ -673,7 +674,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
 
           {step === 3 && (
             <form id="finalSubmissionForm" onSubmit={handleFinalSubmit} className="space-y-6 text-xs">
-              {/* Surat Permohonan Section */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -682,7 +682,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                       A. Dokumen Surat Permohonan Pengujian
                     </h4>
                     <p className="text-slate-500">
-                      Pilih surat pengantar digital otomatis (direkomendasikan) atau unggah surat PDF resmi instansi Anda.
+                      Pilih surat pengantar digital otomatis atau unggah surat PDF resmi instansi Anda.
                     </p>
                   </div>
                   <div className="flex rounded-xl bg-white p-1 border border-slate-200">
@@ -709,7 +709,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
 
                 {suratMode === 'digital' ? (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-900">
-                    ✓ Sistem KRYPTON akan otomatis menerbitkan berkas PDF <strong>Surat Pengantar Permohonan Pengujian</strong> resmi atas nama <strong>{namaPemohon} ({namaInstansi})</strong> lengkap dengan rincian {jumlahSampel} sampel dan tanda tangan digital Anda di bawah.
+                    ✓ Sistem akan otomatis menerbitkan berkas PDF <strong>Surat Pengantar Permohonan Pengujian</strong> resmi atas nama <strong>{namaPemohon} ({namaInstansi})</strong> lengkap dengan rincian {jumlahSampel} sampel dan tanda tangan digital Anda di bawah.
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-white p-4">
@@ -726,20 +726,34 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                       />
                     </label>
                     <div className="mt-2 text-center">
-                      <a
-                        href="./assets/template/template_surat_permohonan.pdf"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] font-semibold text-teal-700 hover:underline"
-                      >
-                        Unduh Contoh Format Surat Permohonan (.PDF)
-                      </a>
+                      {siteConfig.customAssets?.templateSuratPdf ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPreviewFile(
+                              siteConfig.customAssets!.templateSuratPdf!,
+                              'Template Surat Permohonan'
+                            )
+                          }
+                          className="text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer"
+                        >
+                          Unduh Contoh Format Surat Permohonan
+                        </button>
+                      ) : (
+                        <a
+                          href={assets.templateSuratPdf}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] font-semibold text-teal-700 hover:underline"
+                        >
+                          Unduh Contoh Format Surat Permohonan (.PDF)
+                        </a>
+                      )}
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* F 7.1 Kaji Ulang Tender & Kontrak Preview + Signature */}
               <div className="rounded-2xl border border-teal-300 bg-white p-4 sm:p-5 space-y-4">
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
@@ -751,14 +765,13 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
                   </p>
                 </div>
 
-                {/* Authentic Mini F 7.1 Preview */}
                 <div className="doc-serif rounded-xl border border-slate-400 bg-slate-50/40 p-4 text-[10.5pt] text-slate-900 space-y-2.5">
-                  <div className="flex flex-wrap justify-between border-b border-slate-400 pb-2 font-bold">
-                    <span>LABORATORIUM PELAYANAN KIMIA — BRMP UNGGAS</span>
+                  <div className="flex flex-wrap justify-between border-b border-slate-400 pb-2 font-bold uppercase">
+                    <span>{siteConfig.labName}</span>
                     <span>Dokumen F 7.1 • Revisi 1/1</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10pt]">
-                    <div><strong>Pihak I (Penguji):</strong> Lab Pelayanan Kimia BRMP Unggas (Manajer Teknis: Devi Alfionita, S.Si)</div>
+                    <div><strong>Pihak I (Penguji):</strong> {siteConfig.labName} (Manajer Teknis: {siteConfig.manajerTeknis})</div>
                     <div><strong>Pihak II (Pemohon):</strong> {namaPemohon} — {namaInstansi}</div>
                     <div><strong>Contoh Uji:</strong> {jenisContoh} ({deskripsiContoh}) • {jumlahSampel} Sampel @ {beratNilai} {beratSatuan}</div>
                     <div><strong>Kesanggupan SLA:</strong> 14 Hari Kerja sejak sampel diterima • Total: {formatRupiah(calc.grandTotal)}</div>
@@ -790,7 +803,7 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
 
                   <div>
                     <label className="font-sans text-[11px] font-semibold text-slate-700 block mb-1">
-                      Catatan Kontrak F 7.1 (Otomatis terisi jika memilih parameter di luar grid utama):
+                      Catatan Kontrak F 7.1:
                     </label>
                     <input
                       type="text"
@@ -815,7 +828,6 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
           )}
         </div>
 
-        {/* Footer Navigation */}
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-4">
           {step > 1 ? (
             <button
