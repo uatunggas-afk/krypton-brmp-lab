@@ -32,6 +32,7 @@ import { generateSimpleOfficialPdfDataUrl } from '../lib/pdfGenerator';
 interface NewSubmissionModalProps {
   user: UserAccount;
   existingCount: number;
+  nextOrderCode?: string;
   initialParamCodes?: string[];
   initialSampleCount?: number;
   cloneSource?: Submission | null;
@@ -42,6 +43,7 @@ interface NewSubmissionModalProps {
 export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
   user,
   existingCount,
+  nextOrderCode,
   initialParamCodes,
   initialSampleCount,
   cloneSource,
@@ -176,11 +178,18 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
 
     setSubmitting(true);
     try {
+      const nowIso = new Date().toISOString();
+      const orderSeq = String(existingCount + 1).padStart(4, '0');
+      const kodeOrder = nextOrderCode || `REG-${new Date().getFullYear()}-${orderSeq}`;
+
       const beratVolume = `${beratNilai} ${beratSatuan}`;
       let suratMeta: StoredFileMeta;
 
       if (suratMode === 'upload' && uploadedSuratFile) {
-        suratMeta = await saveUploadedFile(uploadedSuratFile, namaPemohon);
+        suratMeta = await saveUploadedFile(uploadedSuratFile, namaPemohon, {
+          category: '01_Surat_Permohonan',
+          refCode: kodeOrder,
+        });
       } else {
         const autoPdf = generateSimpleOfficialPdfDataUrl(
           'SURAT PERMOHONAN PENGUJIAN SAMPEL LABORATORIUM',
@@ -211,13 +220,13 @@ export const NewSubmissionModal: React.FC<NewSubmissionModalProps> = ({
           `Surat_Permohonan_${safeName}.pdf`,
           'application/pdf',
           4050,
-          namaPemohon
+          namaPemohon,
+          {
+            category: '01_Surat_Permohonan',
+            refCode: kodeOrder,
+          }
         );
       }
-
-      const nowIso = new Date().toISOString();
-      const orderSeq = String(existingCount + 1).padStart(4, '0');
-      const kodeOrder = `REG-${new Date().getFullYear()}-${orderSeq}`;
 
       const newSub: Submission = {
         id: `SUB_${Date.now()}`,

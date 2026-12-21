@@ -6,6 +6,7 @@ import {
   deleteSubmissionRecord,
   deleteUserRecord,
   getSavedSessionUserId,
+  hasPendingCloudWrites,
   isCloudSyncConfigured,
   loadDatabaseState,
   setSavedSessionUserId,
@@ -47,27 +48,28 @@ export const App: React.FC = () => {
     }, 4200);
   }, []);
 
-  const refreshFromStorage = useCallback(async () => {
+  const refreshFromStorage = useCallback(async (background = false) => {
+    if (background && hasPendingCloudWrites()) return;
     const loaded = await loadDatabaseState();
     setDb(loaded);
   }, []);
 
   useEffect(() => {
-    refreshFromStorage();
+    refreshFromStorage(false);
     const unsub = subscribeDbChanges(() => {
-      refreshFromStorage();
+      refreshFromStorage(true);
     });
 
     const onVis = () => {
       if (document.visibilityState === 'visible') {
-        refreshFromStorage();
+        refreshFromStorage(true);
       }
     };
     document.addEventListener('visibilitychange', onVis);
 
     let timer: ReturnType<typeof setInterval> | null = null;
     if (isCloudSyncConfigured()) {
-      timer = setInterval(refreshFromStorage, 15000);
+      timer = setInterval(() => refreshFromStorage(true), 15000);
     }
 
     return () => {
@@ -177,6 +179,11 @@ export const App: React.FC = () => {
         <AuthPages
           initialMode={route}
           users={db.users}
+          onRefreshUsers={async () => {
+            const loaded = await loadDatabaseState();
+            setDb(loaded);
+            return loaded.users;
+          }}
           onLoginSuccess={handleLoginSuccess}
           onRegisterUser={handleRegisterUser}
           onBackHome={() => setRoute('landing')}
@@ -208,9 +215,10 @@ export const App: React.FC = () => {
           users={db.users}
           submissions={db.submissions}
           complaints={db.complaints}
+          cloudMeta={db.cloudMeta}
           onRefreshCloud={async () => {
-            await refreshFromStorage();
-            notify('Data berhasil disegarkan.', 'info');
+            await refreshFromStorage(false);
+            notify('Data berhasil disinkronkan dari penyimpanan.', 'info');
           }}
           onUpdateAdminAccount={handleUpdateUserProfile}
           onDeleteCustomerUser={handleDeleteCustomerUser}
@@ -229,6 +237,11 @@ export const App: React.FC = () => {
         <AuthPages
           initialMode="login"
           users={db.users}
+          onRefreshUsers={async () => {
+            const loaded = await loadDatabaseState();
+            setDb(loaded);
+            return loaded.users;
+          }}
           onLoginSuccess={handleLoginSuccess}
           onRegisterUser={handleRegisterUser}
           onBackHome={() => setRoute('landing')}

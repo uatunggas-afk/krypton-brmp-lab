@@ -14,10 +14,12 @@ import {
   User,
 } from 'lucide-react';
 import type { UserAccount } from '../types';
+import { isCloudSyncConfigured } from '../lib/db';
 
 interface AuthPagesProps {
   initialMode: 'login' | 'register';
   users: UserAccount[];
+  onRefreshUsers?: () => Promise<UserAccount[]>;
   onLoginSuccess: (user: UserAccount) => void;
   onRegisterUser: (newUser: Omit<UserAccount, 'id' | 'createdAt' | 'role'>) => void;
   onBackHome: () => void;
@@ -26,6 +28,7 @@ interface AuthPagesProps {
 export const AuthPages: React.FC<AuthPagesProps> = ({
   initialMode,
   users,
+  onRefreshUsers,
   onLoginSuccess,
   onRegisterUser,
   onBackHome,
@@ -59,15 +62,22 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
     return Math.round((filled / fields.length) * 100);
   }, [namaLengkap, instansi, pekerjaan, email, noHp, alamat, regUsername, regPassword, regConfirm]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const u = users.find(
-      (acc) =>
-        (acc.username.toLowerCase() === loginUsername.trim().toLowerCase() ||
-          acc.email.toLowerCase() === loginUsername.trim().toLowerCase()) &&
-        acc.password === loginPassword
-    );
+    const matchAccount = (list: UserAccount[]) =>
+      list.find(
+        (acc) =>
+          (acc.username.toLowerCase() === loginUsername.trim().toLowerCase() ||
+            acc.email.toLowerCase() === loginUsername.trim().toLowerCase()) &&
+          acc.password === loginPassword
+      );
+
+    let u = matchAccount(users);
+    if (!u && isCloudSyncConfigured() && onRefreshUsers) {
+      const freshUsers = await onRefreshUsers();
+      u = matchAccount(freshUsers);
+    }
     if (!u) {
       setError('Username atau Password salah. Jika belum memiliki akun pelanggan, silakan pilih tab Daftar Pelanggan Baru.');
       return;

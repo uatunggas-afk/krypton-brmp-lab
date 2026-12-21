@@ -17,20 +17,21 @@ Terakreditasi KAN SNI ISO/IEC 17025:2017 (**LP-347-IDN**) • Dasar Tarif Resmi:
    - `public/assets/img/struktur-organisasi.png` & `popup2.jpeg`
    - `public/assets/panduan/buku-panduan.pdf`
    - `public/assets/template/template_surat_permohonan.pdf`
-   *(Untuk mengganti gambar/PDF statis secara permanen bagi seluruh pengunjung, timpa file dengan nama yang sama di folder `public/assets/` lalu `git push` atau unggah langsung di GitHub).*
+   *(Untuk mengganti gambar/PDF statis bagi seluruh pengunjung, timpa file dengan nama yang sama di folder `public/assets/` lalu `git push` atau unggah langsung lewat web GitHub).*
 
-2. **Database Pelanggan, Pengajuan & Semua Upload Dokumen Pengujian (Surat Permohonan, Billing SIMPONI, Bukti Bayar, LHU PDF):**
-   - **Sebelum menghubungkan Supabase:** Tersimpan di penyimpanan lokal browser masing-masing perangkat (**IndexedDB** — hanya terlihat di perangkat/browser tempat data tersebut diinput).
-   - **Setelah menghubungkan Supabase (Gratis, Terpusat Online):** Tersimpan di **PostgreSQL & Tabel Berkas Cloud Supabase** (`krypton_users`, `krypton_submissions`, `krypton_complaints`, `krypton_files`), sehingga pengajuan & upload file dari HP/Laptop Pelanggan langsung masuk ke komputer Admin/Bendahara secara *real-time*.
+2. **Database Pelanggan, Pengajuan & Semua Upload Dokumen Pengujian (Google Drive & Google Sheets Terpusat — Gratis 15 GB):**
+   - **Semua Dokumen PDF/Gambar** (*Surat Permohonan, Billing SIMPONI, Bukti Bayar, LHU PDF, Lampiran F 7.9*) otomatis tersimpan sebagai **file asli PDF/JPG** di dalam folder Google Drive **`KRYPTON_BRMP_Database_Cloud`** pada 5 subfolder rapi (`01_Surat_Permohonan` s.d. `05_Lampiran_Pengaduan_F79`).
+   - **Semua Data Tabel & Rekap Pelayanan** (*Akun Pelanggan, 6 Tahapan Uji, Kaji Ulang F 7.1, Pengaduan F 7.9, Survei IKM*) otomatis tersimpan di Google Spreadsheet **`KRYPTON_Database_Terpusat_BRMP`** (termasuk tab **`Rekap_Pelayanan`** yang berisi tabel ringkasan siap cetak/unduh Excel beserta link klik langsung ke tiap berkas Google Drive).
 
 ---
 
-## Cara Menghubungkan Database Cloud Supabase (3 Menit — Gratis)
+## Cara Menghubungkan Google Drive & Google Sheets (3 Menit — 100% Gratis)
 
-1. Buat akun & proyek baru gratis di [https://supabase.com](https://supabase.com).
-2. Buka menu **SQL Editor** di Supabase → salin seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql) → klik **Run**.
-3. Buka **Project Settings → API** di Supabase, lalu salin **Project URL** dan **anon public key**.
-4. Tempelkan keduanya pada [`src/config/cloudConfig.ts`](./src/config/cloudConfig.ts) (atau isi sebagai Environment Variables `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di Vercel / GitHub Repository Variables), lalu `git push`.
+Ikuti panduan lengkap langkah demi langkah di **[`google-cloud/PANDUAN_GOOGLE_DRIVE_SHEETS.md`](./google-cloud/PANDUAN_GOOGLE_DRIVE_SHEETS.md)**:
+1. Buka [https://script.google.com](https://script.google.com) → buat proyek baru → tempelkan seluruh kode dari **[`google-cloud/Kode_Google_Apps_Script.gs`](./google-cloud/Kode_Google_Apps_Script.gs)**.
+2. Jalankan fungsi **`setupDatabaseAwal`** 1 kali untuk memberi izin akses & membuat folder + spreadsheet otomatis di Google Drive Anda.
+3. Klik **Terapkan (Deploy) → Deployment baru → Aplikasi web** (*Jalankan sebagai: Saya*, *Akses: Siapa saja*), lalu salin URL `/exec`.
+4. Tempelkan URL `/exec` tersebut ke **[`src/config/cloudConfig.ts`](./src/config/cloudConfig.ts)** lalu `git push origin main`.
 
 ---
 

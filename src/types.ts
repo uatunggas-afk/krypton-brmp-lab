@@ -35,6 +35,19 @@ export type BillingStatus =
   | 'Kedaluwarsa'
   | 'Minta Billing Ulang';
 
+export type DriveUploadCategory =
+  | '01_Surat_Permohonan'
+  | '02_Billing_SIMPONI'
+  | '03_Bukti_Pembayaran'
+  | '04_Laporan_Hasil_Uji_LHU'
+  | '05_Lampiran_Pengaduan_F79'
+  | 'Dokumen_Lainnya';
+
+export interface CloudWorkspaceMeta {
+  folderUrl?: string;
+  spreadsheetUrl?: string;
+}
+
 export interface StoredFileMeta {
   fileId: string;
   name: string;
@@ -42,6 +55,10 @@ export interface StoredFileMeta {
   size: number;
   uploadedAt: string;
   uploadedBy: string;
+  driveFileId?: string;
+  driveViewUrl?: string;
+  category?: DriveUploadCategory;
+  refCode?: string;
 }
 
 export interface BillingRecord {

@@ -6,11 +6,13 @@ import {
   CreditCard,
   Database,
   Download,
+  ExternalLink,
   Eye,
   FileCheck2,
   FileSpreadsheet,
   FileText,
   FlaskConical,
+  FolderOpen,
   Home,
   KeyRound,
   LayoutDashboard,
@@ -29,6 +31,7 @@ import {
 } from 'lucide-react';
 import type {
   BillingRecord,
+  CloudWorkspaceMeta,
   ComplaintF79,
   StoredFileMeta,
   Submission,
@@ -47,7 +50,6 @@ import {
   makeHistory,
   saveDataUrlFile,
   saveUploadedFile,
-  syncSampleReceiptToGoogleSheets,
 } from '../lib/db';
 import { generateSimpleOfficialPdfDataUrl } from '../lib/pdfGenerator';
 import type { OfficialDocMode } from './OfficialDocumentsModal';
@@ -57,6 +59,7 @@ interface AdminPortalProps {
   users: UserAccount[];
   submissions: Submission[];
   complaints: ComplaintF79[];
+  cloudMeta?: CloudWorkspaceMeta;
   onRefreshCloud: () => void;
   onUpdateAdminAccount: (updated: UserAccount) => void;
   onDeleteCustomerUser: (userId: string) => void;
@@ -75,6 +78,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   users,
   submissions,
   complaints,
+  cloudMeta,
   onRefreshCloud,
   onUpdateAdminAccount,
   onDeleteCustomerUser,
@@ -215,7 +219,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       let fileMeta: StoredFileMeta;
       if (billDocMode === 'upload' && billFile) {
-        fileMeta = await saveUploadedFile(billFile, adminUser.namaLengkap);
+        fileMeta = await saveUploadedFile(billFile, adminUser.namaLengkap, {
+          category: '02_Billing_SIMPONI',
+          refCode: billTarget.kodeOrder,
+        });
       } else {
         const pdfDataUrl = generateSimpleOfficialPdfDataUrl(
           'SURAT TAGIHAN BILLING PNBP RESMI (SIMPONI)',
@@ -242,7 +249,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           `Billing_SIMPONI_${kodeBilling.trim()}_v${nextVersion}.pdf`,
           'application/pdf',
           4150,
-          adminUser.namaLengkap
+          adminUser.namaLengkap,
+          {
+            category: '02_Billing_SIMPONI',
+            refCode: billTarget.kodeOrder,
+          }
         );
       }
 
@@ -368,7 +379,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     const nowIso = new Date().toISOString();
     const needsLp = ['Sampel Diterima', 'Preparasi', 'Analisis', 'Validasi', 'Selesai'].includes(nextStage);
     const assignedLp = needsLp ? customNoLp.trim() || generateNextLpNumber(submissions) : stageTarget.noLp;
-    const isNewlyReceived = !stageTarget.tglSampelDiterima && needsLp;
     const tglTerima = stageTarget.tglSampelDiterima || (needsLp ? nowIso : undefined);
     const slaIso = stageTarget.estimasiSelesaiSla || (tglTerima ? addWorkingDays(tglTerima, 14) : undefined);
 
@@ -397,9 +407,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     };
 
     onUpdateSubmission(updated);
-    if (isNewlyReceived) {
-      syncSampleReceiptToGoogleSheets(updated);
-    }
     setStageTarget(null);
     onNotify(`Status pengujian diperbarui ke "${nextStage}"!`, 'success');
   };
@@ -415,7 +422,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     try {
       const nowIso = new Date().toISOString();
       const finalLp = lhuTarget.noLp || generateNextLpNumber(submissions);
-      const meta = await saveUploadedFile(lhuFile, adminUser.namaLengkap);
+      const meta = await saveUploadedFile(lhuFile, adminUser.namaLengkap, {
+        category: '04_Laporan_Hasil_Uji_LHU',
+        refCode: finalLp.replace(/\//g, '-') || lhuTarget.kodeOrder,
+      });
 
       const updated: Submission = {
         ...lhuTarget,
@@ -620,7 +630,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="text-[11px] flex items-center gap-1.5 mt-1">
               <Database className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
               <span className={cloudActive ? 'text-emerald-300 font-semibold' : 'text-amber-300'}>
-                {cloudActive ? 'Database Cloud Terpusat' : 'Penyimpanan Browser Lokal'}
+                {cloudActive ? 'Cloud: Google Drive & Sheets' : 'Penyimpanan Browser Lokal'}
               </span>
             </div>
           </div>
@@ -661,7 +671,33 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {cloudMeta?.folderUrl && (
+              <a
+                href={cloudMeta.folderUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                title="Buka Folder Dokumen Upload di Google Drive"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-emerald-700" />
+                Folder Drive
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            )}
+            {cloudMeta?.spreadsheetUrl && (
+              <a
+                href={cloudMeta.spreadsheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                title="Buka Database & Rekap Pelayanan di Google Sheets"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                Google Sheets
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            )}
             <button
               type="button"
               onClick={onRefreshCloud}

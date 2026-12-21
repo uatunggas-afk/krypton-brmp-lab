@@ -85,7 +85,24 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
   const handleApply = () => {
     const canvas = canvasRef.current;
     if (!canvas || !hasStroke) return;
-    const dataUrl = canvas.toDataURL('image/png');
+    // Ekspor pada ukuran standar ringkas (maks lebar 420px) agar tajam namun ringan di Google Sheets
+    const maxExportWidth = 420;
+    let dataUrl: string;
+    if (canvas.width > maxExportWidth) {
+      const ratio = maxExportWidth / canvas.width;
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.round(canvas.width * ratio);
+      tmp.height = Math.round(canvas.height * ratio);
+      const tctx = tmp.getContext('2d');
+      if (tctx) {
+        tctx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+        dataUrl = tmp.toDataURL('image/png');
+      } else {
+        dataUrl = canvas.toDataURL('image/png');
+      }
+    } else {
+      dataUrl = canvas.toDataURL('image/png');
+    }
     setApplied(true);
     onApply(dataUrl);
   };

@@ -1,6 +1,8 @@
 import type {
   BillingStatus,
+  CloudWorkspaceMeta,
   ComplaintF79,
+  DriveUploadCategory,
   StatusHistoryEntry,
   StoredFileMeta,
   Submission,
@@ -21,24 +23,57 @@ export interface KryptonDatabaseState {
   users: UserAccount[];
   submissions: Submission[];
   complaints: ComplaintF79[];
+  cloudMeta?: CloudWorkspaceMeta;
   updatedAt: string;
 }
 
-const SUPABASE_URL = CLOUD_CONFIG.SUPABASE_PROJECT_URL.replace(/\/+$/, '');
-const SUPABASE_KEY = CLOUD_CONFIG.SUPABASE_ANON_PUBLIC_KEY;
-const GOOGLE_SHEETS_WEBHOOK = CLOUD_CONFIG.GOOGLE_SHEETS_WEBHOOK_URL;
-
-export function isCloudSyncConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SUPABASE_KEY);
+export interface FileUploadOptions {
+  category?: DriveUploadCategory;
+  refCode?: string;
 }
 
-function supabaseHeaders(extra?: Record<string, string>): Record<string, string> {
-  return {
-    apikey: SUPABASE_KEY,
-    Authorization: `Bearer ${SUPABASE_KEY}`,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
+const GAS_WEBAPP_URL = CLOUD_CONFIG.GOOGLE_APPS_SCRIPT_URL.trim();
+
+let pendingCloudWrites = 0;
+
+export function isCloudSyncConfigured(): boolean {
+  return Boolean(GAS_WEBAPP_URL && GAS_WEBAPP_URL.startsWith('https://script.google.com/'));
+}
+
+export function hasPendingCloudWrites(): boolean {
+  return pendingCloudWrites > 0;
+}
+
+async function cloudGet<T>(params: Record<string, string>): Promise<T | null> {
+  if (!isCloudSyncConfigured()) return null;
+  const qs = new URLSearchParams({ ...params, _t: String(Date.now()) });
+  const sep = GAS_WEBAPP_URL.includes('?') ? '&' : '?';
+  const res = await fetch(`${GAS_WEBAPP_URL}${sep}${qs.toString()}`, {
+    method: 'GET',
+    redirect: 'follow',
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as T;
+}
+
+async function cloudPost<T>(payload: Record<string, unknown>): Promise<T | null> {
+  if (!isCloudSyncConfigured()) return null;
+  pendingCloudWrites++;
+  try {
+    // Menggunakan Content-Type text/plain agar lolos CORS Google Apps Script tanpa preflight OPTIONS
+    const res = await fetch(GAS_WEBAPP_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } finally {
+    pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
+  }
 }
 
 function openIdb(): Promise<IDBDatabase> {
@@ -118,6 +153,22 @@ export function toRomanMonth(dateIso: string): string {
   return romans[m] || 'I';
 }
 
+export function generateNextOrderCode(submissions: Submission[]): string {
+  const year = new Date().getFullYear();
+  const prefix = `REG-${year}-`;
+  let maxSeq = 0;
+  for (const s of submissions) {
+    if (s.kodeOrder && s.kodeOrder.startsWith(prefix)) {
+      const tail = s.kodeOrder.slice(prefix.length);
+      const parsed = parseInt(tail.replace(/\D/g, ''), 10);
+      if (!Number.isNaN(parsed) && parsed > maxSeq && parsed < 999999) {
+        maxSeq = parsed;
+      }
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+}
+
 export function generateNextLpNumber(submissions: Submission[], refDateIso?: string): string {
   const nowIso = refDateIso || new Date().toISOString();
   const year = new Date(nowIso).getFullYear();
@@ -149,7 +200,8 @@ export async function saveDataUrlFile(
   name: string,
   mimeType: string,
   size: number,
-  uploadedBy: string
+  uploadedBy: string,
+  options?: FileUploadOptions
 ): Promise<StoredFileMeta> {
   const fileId = `FILE_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const meta: StoredFileMeta = {
@@ -159,53 +211,82 @@ export async function saveDataUrlFile(
     size,
     uploadedAt: new Date().toISOString(),
     uploadedBy,
+    category: options?.category,
+    refCode: options?.refCode,
   };
+
   await idbSet(FILE_STORE, fileId, dataUrl);
 
   if (isCloudSyncConfigured()) {
-    await fetch(`${SUPABASE_URL}/rest/v1/krypton_files`, {
-      method: 'POST',
-      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-      body: JSON.stringify({
-        file_id: fileId,
-        file_name: name,
-        mime_type: mimeType,
-        size_bytes: size,
-        data_url: dataUrl,
-        uploaded_by: uploadedBy,
-      }),
-    });
+    try {
+      const resp = await cloudPost<{
+        ok: boolean;
+        driveFileId?: string;
+        driveViewUrl?: string;
+      }>({
+        action: 'uploadFile',
+        fileId,
+        fileName: name,
+        mimeType,
+        size,
+        dataUrl,
+        uploadedBy,
+        category: options?.category || 'Dokumen_Lainnya',
+        refCode: options?.refCode || '',
+      });
+      if (resp?.ok) {
+        meta.driveFileId = resp.driveFileId;
+        meta.driveViewUrl = resp.driveViewUrl;
+      }
+    } catch {
+      // Tetap lanjut menggunakan cache lokal bila jaringan sempat terputus
+    }
   }
 
   return meta;
 }
 
-export async function saveUploadedFile(file: File, uploadedBy: string): Promise<StoredFileMeta> {
+export async function saveUploadedFile(
+  file: File,
+  uploadedBy: string,
+  options?: FileUploadOptions
+): Promise<StoredFileMeta> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
-  return saveDataUrlFile(dataUrl, file.name, file.type || 'application/octet-stream', file.size, uploadedBy);
+  return saveDataUrlFile(
+    dataUrl,
+    file.name,
+    file.type || 'application/octet-stream',
+    file.size,
+    uploadedBy,
+    options
+  );
 }
 
-export async function getStoredFileDataUrl(fileId: string): Promise<string | undefined> {
+export async function getStoredFileDataUrl(
+  fileId: string,
+  driveFileId?: string
+): Promise<string | undefined> {
   const local = await idbGet<string>(FILE_STORE, fileId);
   if (local) return local;
 
   if (isCloudSyncConfigured()) {
     try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/krypton_files?file_id=eq.${encodeURIComponent(fileId)}&select=data_url`,
-        { headers: supabaseHeaders() }
-      );
-      if (res.ok) {
-        const rows = (await res.json()) as { data_url: string }[];
-        if (rows[0]?.data_url) {
-          await idbSet(FILE_STORE, fileId, rows[0].data_url);
-          return rows[0].data_url;
-        }
+      const resp = await cloudGet<{
+        ok: boolean;
+        dataUrl?: string;
+      }>({
+        action: 'getFile',
+        fileId,
+        driveFileId: driveFileId || '',
+      });
+      if (resp?.ok && resp.dataUrl) {
+        await idbSet(FILE_STORE, fileId, resp.dataUrl);
+        return resp.dataUrl;
       }
     } catch {
       // fallback silently
@@ -265,35 +346,39 @@ function enforceBillingExpirationRules(submissions: Submission[]): Submission[] 
   return expiredAdjusted;
 }
 
-// === ROW-LEVEL CLOUD OPERATIONS (SAFE FOR CONCURRENT CUSTOMERS & ADMIN) ===
+// === OPERASI CLOUD TERPUSAT GOOGLE DRIVE & GOOGLE SHEETS ===
 
-export async function upsertUserRecord(user: UserAccount, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+export async function upsertUserRecord(
+  user: UserAccount,
+  currentState: KryptonDatabaseState
+): Promise<KryptonDatabaseState> {
   const exists = currentState.users.some((u) => u.id === user.id);
   const nextUsers = exists
     ? currentState.users.map((u) => (u.id === user.id ? user : u))
     : [...currentState.users, user];
-  const next: KryptonDatabaseState = { ...currentState, users: nextUsers, updatedAt: new Date().toISOString() };
+  const next: KryptonDatabaseState = {
+    ...currentState,
+    users: nextUsers,
+    updatedAt: new Date().toISOString(),
+  };
 
   await idbSet(STATE_STORE, STATE_KEY, next);
   notifyAllTabs();
 
   if (isCloudSyncConfigured()) {
-    await fetch(`${SUPABASE_URL}/rest/v1/krypton_users`, {
-      method: 'POST',
-      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-      body: JSON.stringify({
-        id: user.id,
-        username: user.username,
-        role: user.role,
-        payload: user,
-        updated_at: new Date().toISOString(),
-      }),
-    });
+    try {
+      await cloudPost({ action: 'upsertUser', user });
+    } catch {
+      // ignore transient network error
+    }
   }
   return next;
 }
 
-export async function deleteUserRecord(userId: string, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+export async function deleteUserRecord(
+  userId: string,
+  currentState: KryptonDatabaseState
+): Promise<KryptonDatabaseState> {
   const next: KryptonDatabaseState = {
     ...currentState,
     users: currentState.users.filter((u) => u.id !== userId),
@@ -303,41 +388,46 @@ export async function deleteUserRecord(userId: string, currentState: KryptonData
   notifyAllTabs();
 
   if (isCloudSyncConfigured()) {
-    await fetch(`${SUPABASE_URL}/rest/v1/krypton_users?id=eq.${encodeURIComponent(userId)}`, {
-      method: 'DELETE',
-      headers: supabaseHeaders(),
-    });
+    try {
+      await cloudPost({ action: 'deleteUser', userId });
+    } catch {
+      // ignore
+    }
   }
   return next;
 }
 
-export async function upsertSubmissionRecord(sub: Submission, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+export async function upsertSubmissionRecord(
+  sub: Submission,
+  currentState: KryptonDatabaseState
+): Promise<KryptonDatabaseState> {
   const exists = currentState.submissions.some((s) => s.id === sub.id);
   const nextSubs = exists
     ? currentState.submissions.map((s) => (s.id === sub.id ? sub : s))
     : [sub, ...currentState.submissions];
-  const next: KryptonDatabaseState = { ...currentState, submissions: nextSubs, updatedAt: new Date().toISOString() };
+  const next: KryptonDatabaseState = {
+    ...currentState,
+    submissions: nextSubs,
+    updatedAt: new Date().toISOString(),
+  };
 
   await idbSet(STATE_STORE, STATE_KEY, next);
   notifyAllTabs();
 
   if (isCloudSyncConfigured()) {
-    await fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions`, {
-      method: 'POST',
-      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-      body: JSON.stringify({
-        id: sub.id,
-        kode_order: sub.kodeOrder,
-        pelanggan_id: sub.pelangganId,
-        payload: sub,
-        updated_at: new Date().toISOString(),
-      }),
-    });
+    try {
+      await cloudPost({ action: 'upsertSubmission', submission: sub });
+    } catch {
+      // ignore
+    }
   }
   return next;
 }
 
-export async function deleteSubmissionRecord(subId: string, currentState: KryptonDatabaseState): Promise<KryptonDatabaseState> {
+export async function deleteSubmissionRecord(
+  subId: string,
+  currentState: KryptonDatabaseState
+): Promise<KryptonDatabaseState> {
   const next: KryptonDatabaseState = {
     ...currentState,
     submissions: currentState.submissions.filter((s) => s.id !== subId),
@@ -348,16 +438,11 @@ export async function deleteSubmissionRecord(subId: string, currentState: Krypto
   notifyAllTabs();
 
   if (isCloudSyncConfigured()) {
-    await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions?id=eq.${encodeURIComponent(subId)}`, {
-        method: 'DELETE',
-        headers: supabaseHeaders(),
-      }),
-      fetch(`${SUPABASE_URL}/rest/v1/krypton_complaints?submission_id=eq.${encodeURIComponent(subId)}`, {
-        method: 'DELETE',
-        headers: supabaseHeaders(),
-      }),
-    ]);
+    try {
+      await cloudPost({ action: 'deleteSubmission', submissionId: subId });
+    } catch {
+      // ignore
+    }
   }
   return next;
 }
@@ -385,35 +470,15 @@ export async function upsertComplaintRecord(
   notifyAllTabs();
 
   if (isCloudSyncConfigured()) {
-    const reqs: Promise<Response>[] = [
-      fetch(`${SUPABASE_URL}/rest/v1/krypton_complaints`, {
-        method: 'POST',
-        headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-        body: JSON.stringify({
-          id: complaint.id,
-          submission_id: complaint.submissionId,
-          pelanggan_id: complaint.pelangganId,
-          payload: complaint,
-          updated_at: new Date().toISOString(),
-        }),
-      }),
-    ];
-    if (updatedSub) {
-      reqs.push(
-        fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions`, {
-          method: 'POST',
-          headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-          body: JSON.stringify({
-            id: updatedSub.id,
-            kode_order: updatedSub.kodeOrder,
-            pelanggan_id: updatedSub.pelangganId,
-            payload: updatedSub,
-            updated_at: new Date().toISOString(),
-          }),
-        })
-      );
+    try {
+      await cloudPost({
+        action: 'upsertComplaint',
+        complaint,
+        updatedSubmission: updatedSub,
+      });
+    } catch {
+      // ignore
     }
-    await Promise.all(reqs);
   }
   return next;
 }
@@ -421,71 +486,57 @@ export async function upsertComplaintRecord(
 export async function loadDatabaseState(): Promise<KryptonDatabaseState> {
   if (isCloudSyncConfigured()) {
     try {
-      const [uRes, sRes, cRes] = await Promise.all([
-        fetch(`${SUPABASE_URL}/rest/v1/krypton_users?select=payload`, { headers: supabaseHeaders() }),
-        fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions?select=payload`, { headers: supabaseHeaders() }),
-        fetch(`${SUPABASE_URL}/rest/v1/krypton_complaints?select=payload`, { headers: supabaseHeaders() }),
-      ]);
+      const resp = await cloudGet<{
+        ok: boolean;
+        users?: UserAccount[];
+        submissions?: Submission[];
+        complaints?: ComplaintF79[];
+        meta?: CloudWorkspaceMeta;
+      }>({ action: 'loadState' });
 
-      if (uRes.ok && sRes.ok && cRes.ok) {
-        const uRows = (await uRes.json()) as { payload: UserAccount }[];
-        const sRows = (await sRes.json()) as { payload: Submission }[];
-        const cRows = (await cRes.json()) as { payload: ComplaintF79 }[];
-
-        let users = uRows.map((r) => r.payload);
-        // Bootstrap initial admin in Supabase if table is still empty
+      if (resp?.ok) {
+        let users = Array.isArray(resp.users) ? resp.users : [];
         if (!users.some((u) => u.role === 'admin')) {
           const defaultAdmin = createDefaultAdminUser();
           users = [defaultAdmin, ...users];
-          fetch(`${SUPABASE_URL}/rest/v1/krypton_users`, {
-            method: 'POST',
-            headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-            body: JSON.stringify({
-              id: defaultAdmin.id,
-              username: defaultAdmin.username,
-              role: defaultAdmin.role,
-              payload: defaultAdmin,
-            }),
-          }).catch(() => {});
+          cloudPost({ action: 'upsertUser', user: defaultAdmin }).catch(() => {});
         }
 
-        const submissions = sRows.map((r) => r.payload);
-        const expired = enforceBillingExpirationRules(submissions);
-        for (const exp of expired) {
-          fetch(`${SUPABASE_URL}/rest/v1/krypton_submissions`, {
-            method: 'POST',
-            headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates' }),
-            body: JSON.stringify({
-              id: exp.id,
-              kode_order: exp.kodeOrder,
-              pelanggan_id: exp.pelangganId,
-              payload: exp,
-            }),
-          }).catch(() => {});
+        const submissions = Array.isArray(resp.submissions) ? resp.submissions : [];
+        const complaints = Array.isArray(resp.complaints) ? resp.complaints : [];
+
+        const newlyExpired = enforceBillingExpirationRules(submissions);
+        for (const expSub of newlyExpired) {
+          cloudPost({ action: 'upsertSubmission', submission: expSub }).catch(() => {});
         }
 
         const cloudState: KryptonDatabaseState = {
           users,
           submissions,
-          complaints: cRows.map((r) => r.payload),
+          complaints,
+          cloudMeta: resp.meta,
           updatedAt: new Date().toISOString(),
         };
         await idbSet(STATE_STORE, STATE_KEY, cloudState);
         return cloudState;
       }
     } catch {
-      // fallback to IndexedDB cache if offline
+      // fallback ke cache lokal bila offline sementara
     }
   }
 
-  let local = await idbGet<KryptonDatabaseState>(STATE_STORE, STATE_KEY);
-  if (!local) {
-    local = createCleanProductionState();
-    await idbSet(STATE_STORE, STATE_KEY, local);
-  } else if (enforceBillingExpirationRules(local.submissions).length > 0) {
-    await idbSet(STATE_STORE, STATE_KEY, local);
+  const localState = await idbGet<KryptonDatabaseState>(STATE_STORE, STATE_KEY);
+  if (localState && Array.isArray(localState.users) && localState.users.length > 0) {
+    const newlyExpired = enforceBillingExpirationRules(localState.submissions || []);
+    if (newlyExpired.length > 0) {
+      await idbSet(STATE_STORE, STATE_KEY, localState);
+    }
+    return localState;
   }
-  return local;
+
+  const clean = createCleanProductionState();
+  await idbSet(STATE_STORE, STATE_KEY, clean);
+  return clean;
 }
 
 export function getSavedSessionUserId(): string | null {
@@ -506,25 +557,6 @@ export function setSavedSessionUserId(userId: string | null): void {
   } catch {
     // ignore storage errors
   }
-}
-
-export function syncSampleReceiptToGoogleSheets(sub: Submission): void {
-  if (!GOOGLE_SHEETS_WEBHOOK || !sub.noLp) return;
-  const payload = {
-    tanggal: new Date(sub.createdAt).toLocaleDateString('id-ID'),
-    no_lp: sub.noLp,
-    nama_pemohon: sub.namaPemohon,
-    instansi: sub.namaInstansi,
-    jenis_contoh: sub.jenisContoh,
-    jumlah_contoh: String(sub.jumlahSampel),
-    parameter_selected: sub.parameterLabels.map((p) => p.replace(' (Terakreditasi)', '').trim()),
-  };
-  fetch(GOOGLE_SHEETS_WEBHOOK, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).catch(() => {});
 }
 
 export function makeHistory(

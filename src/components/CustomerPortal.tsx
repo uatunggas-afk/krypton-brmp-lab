@@ -38,6 +38,7 @@ import type {
 import { IKM_QUESTIONS, formatRupiah } from '../data/tariffs';
 import {
   TESTING_STAGES_ORDER,
+  generateNextOrderCode,
   getBillingBadgeMeta,
   getTestingBadgeMeta,
   makeHistory,
@@ -230,7 +231,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     if (!paySub || !payFile) return;
     setPayUploading(true);
     try {
-      const meta = await saveUploadedFile(payFile, user.namaLengkap);
+      const meta = await saveUploadedFile(payFile, user.namaLengkap, {
+        category: '03_Bukti_Pembayaran',
+        refCode: paySub.kodeOrder,
+      });
       const proof: PaymentProofRecord = {
         paidAt: new Date().toISOString(),
         metodeBayar: payMethod,
@@ -341,7 +345,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
     let fileMeta: StoredFileMeta | undefined;
     if (compFile) {
-      fileMeta = await saveUploadedFile(compFile, user.namaLengkap);
+      fileMeta = await saveUploadedFile(compFile, user.namaLengkap, {
+        category: '05_Lampiran_Pengaduan_F79',
+        refCode: compSub.kodeOrder,
+      });
     }
 
     const newComp: ComplaintF79 = {
@@ -1221,6 +1228,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         <NewSubmissionModal
           user={user}
           existingCount={submissions.length}
+          nextOrderCode={generateNextOrderCode(submissions)}
           initialParamCodes={pendingInitParams?.codes}
           initialSampleCount={pendingInitParams?.qty}
           cloneSource={cloneSource}

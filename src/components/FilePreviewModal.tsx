@@ -25,7 +25,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, title,
     }
 
     setLoading(true);
-    getStoredFileDataUrl(file.fileId)
+    getStoredFileDataUrl(file.fileId, file.driveFileId)
       .then(async (dataUrl) => {
         if (!active) return;
         if (!dataUrl) {
@@ -74,6 +74,17 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, title,
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {file.driveViewUrl && (
+              <a
+                href={file.driveViewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Google Drive
+              </a>
+            )}
             {(blobUrl || rawDataUrl) && (
               <>
                 {blobUrl && (
@@ -114,8 +125,10 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({ file, title,
               <span className="text-xs font-medium">Memuat pratinjau dokumen...</span>
             </div>
           ) : !blobUrl && !rawDataUrl ? (
-            <div className="text-center text-sm text-slate-500 p-8">
-              Berkas tidak ditemukan di penyimpanan lokal browser ini.
+            <div className="text-center text-sm text-slate-500 p-8 max-w-md">
+              Berkas tidak ditemukan di browser ini. Pastikan konektor Google Drive & Google Sheets pada{' '}
+              <code className="font-mono text-xs bg-slate-200 px-1.5 py-0.5 rounded">src/config/cloudConfig.ts</code>{' '}
+              sudah aktif agar berkas dapat diambil dari Google Drive terpusat.
             </div>
           ) : isImage ? (
             <img
